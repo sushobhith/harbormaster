@@ -40,7 +40,8 @@ A change is good to ship when `test_balance` reports **0 invariant violations** 
 
 - Element ids and the segment button texts are frozen (D-024 in `docs/internal/DECISIONS.md`). Both UI suites read them, so a new control gets a new id and nothing is renamed.
 - Visible wording is the founder's (D-005). Ship `TODO(copy)` placeholders and say so in the PR.
-- The page makes no external requests. Fonts are self-hosted under `fonts/` (D-025), and a Google Fonts link fails `test_assets`.
+- The page makes one external request, and only on `harbormaster.fyi`: the PostHog script for cookieless usage counts (D-036, D-037, D-041). Opened from a file, localhost or a preview host it makes none, and `test_ui` fails if it does. Add no other external request. Fonts are self-hosted under `fonts/` (D-025), and a Google Fonts link fails `test_assets`.
+- A new control gets one `track()` call in its click handler and one TP-23 assertion (event table in D-038). Never call `track()` from `generate()`.
 
 ## Fixing a port
 
