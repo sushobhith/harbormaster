@@ -18,7 +18,7 @@ weekday time (vault `ACTION_BOARD.md`).
   stored in the project with a `cookieless_…` id, URL without hash, no country; they are test traffic.
   Read events with a HogQL query: `POST https://us.posthog.com/api/projects/792687/query/`, bearer token
   from `~/.config/harbormaster/posthog_personal_key` (founder's personal key, outside the repo). With cookieless on, PostHog does not add country to events, so countries
-  still come from Vercel Analytics. Not pushed to origin. Next: 2.6 (Search Console read), then 2.5 (the
+  still come from Vercel Analytics. Pushed to origin 2026-12-05; sitemap lastmod 2026-12-05. Next: 2.6 (Search Console read), then 2.5 (the
   post, D-040).
 - **Earlier:** **Step 1 running.** 1.5 posted 2026-10-29 as issue #20 (`Share board as image`, Koduo AI lane,
   label `bounty-12.60`, thin owner-style text on purpose: the plan step must find the sea ring, themes, fair-mode
