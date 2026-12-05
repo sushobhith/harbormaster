@@ -7,11 +7,15 @@ in `DECISIONS.md`; test ids in `TEST_PLAN.md`. Architecture is `CLAUDE.md` at th
 The project is a weekend side project and a Koduo dogfood repo. It does not compete with Koduo for
 weekday time (vault `ACTION_BOARD.md`).
 
-## Current State (Last Updated: 2026-10-29)
+## Current State (Last Updated: 2026-12-05)
 
 <!-- Now = the single current focus. Per-step detail lives in that step's Status line, never here. -->
 
-- **Now:** **Step 1 running.** 1.5 posted 2026-10-29 as issue #20 (`Share board as image`, Koduo AI lane,
+- **Now:** **1.2 built 2026-12-05, not committed, not live: waiting on the founder** to (1) create the
+  PostHog project (US cloud, D-041; project 792687 exists), (2) switch cookieless mode on in its settings (events are dropped otherwise),
+  (3) paste the key into `PH_KEY` in `index.html`, (4) commit and deploy. Then 2.6 (Search Console read)
+  and 2.5 (the post, D-040). Detail in the Step 1 Status line.
+- **Earlier:** **Step 1 running.** 1.5 posted 2026-10-29 as issue #20 (`Share board as image`, Koduo AI lane,
   label `bounty-12.60`, thin owner-style text on purpose: the plan step must find the sea ring, themes, fair-mode
   cards and the golden test in the repo docs itself, and did). Plan approved as is 2026-10-29 ~14:30 IST (no edit box);
   PR #21 arrived ~14:45 IST, CI green. Founder review on the branch (six suites + browser exports in both
@@ -21,7 +25,11 @@ weekday time (vault `ACTION_BOARD.md`).
   demo re-rendered, CLAUDE.md entry). CI green, **merged by the founder 2026-10-29 ~15:50 IST** (`06c097b`). **Deployed 2026-10-29 ~16:00 IST** (`harbormaster-7hakzo08k`, old host
   aliased, `verify_live` 10/10, live page serves `#saveImg`, sitemap lastmod 2026-10-29). iOS Safari share-sheet untested. **1.5 is the first Step 1 task complete.** 1.1 to 1.4 not yet posted. Still open from Step 2: pay @bbyy21's $25 credit and the Reddit reply.
 - **Next:** Step 1 (five parallel Koduo tasks) and the remaining Step 2 founder ops run together.
-  Step 4 gate reads the analytics against the 2026-10-26 baseline (late December 2026).
+  Step 4 gate reads the analytics against the 2026-10-26 baseline on **2026-12-25**.
+- **Traffic watch (founder's read of Vercel Analytics, 2026-12-05):** US visitors fell from 26 in the week
+  of 24 Nov to 2 in 1 to 5 Dec. The tracking tag is still served (`/_vercel/insights/script.js` is in the
+  live page, checked 2026-12-05), so this is not a measurement gap. Cause unknown; Step 2.6 (Search
+  Console read) is the next thing that can explain it.
 - **Baseline numbers (D-015, Vercel Analytics, 30 days 2026-09-26 to 2026-10-26, read 2026-10-26
   via `vercel api`):** 185 visitors / 254 views, 84% mobile (156 of 185). Countries: IN 68 (37%),
   US 36, CA 30, KR 14, GB 6, ES 6, AU 5, DE 4; 63% of visitors outside India. Referrers: almost all
@@ -55,13 +63,20 @@ plan step is what turns it into a spec; the TP ids in `TEST_PLAN.md` are what th
 | # | Task | Touches | Exit condition |
 |---|------|---------|----------------|
 | 1.1 | **Installable on phones (PWA).** `manifest.webmanifest`, a service worker that caches `index.html`, the og image and `/fonts/*` (two woff2), `theme_color`/`background_color` for both Night `#0d1311` and Day `#f2eee5`, icons. Works offline once opened. | new files + `<head>` | Lighthouse PWA installable; airplane-mode reload renders a board; `test_page` green. TP-20..22 |
-| 1.2 | **Usage analytics.** PostHog (or the tool D-003 names) loaded cookieless, EU-safe. Events: `board_new`, `board_reroll`, `mode_toggle`, `map_toggle`, `players_set`, `link_copy`, `print`, `tip_click`, `board_today`, `theme_toggle`. No PII, no cookies banner needed. | script tail + a `track()` helper | Each event fires once per click in `test_ui`; no network call before consent is unnecessary (cookieless). TP-23..25 |
+| 1.2 | **Usage analytics. Built in-house, not a Koduo task (D-035).** PostHog US cloud (D-041, reversing the EU host of D-036), cookieless always, every automatic capture off (D-036); own loader, no-op without a key or off `harbormaster.fyi` (D-037). Twelve events (D-038): `page_open` (`shared`, `today`), `board_new`, `board_today`, `board_reroll`, `players_set`, `map_toggle`, `mode_toggle`, `option_toggle`, `link_copy`, `save_image`, `print`, `theme_toggle`; `tip_click` ships with 1.4. No PII, no cookie, no banner, no visible privacy line for now (founder, 2026-12-05). | script tail + a `track()` helper | Each event fires once per click in `test_ui`; TP-23..25 stubbed, TP-48 against the real `array.js`. Live once the founder has created the EU project, switched cookieless on in its settings and pasted the key. |
 | 1.3 | **Deploy on merge.** GitHub Action: on push to `main` and CI green, `vercel deploy --prod` then the alias step from `CLAUDE.md`, then a smoke check of `/og-image.png` → 200. Ends the manual two-step. | `.github/workflows/deploy.yml`, docs | A docs-only merge produces a live deploy with the alias moved; `CLAUDE.md` deploy section updated. TP-26 |
 | 1.4 | **Tip link.** Footer "Buy me a coffee" (D-004, platform D-009) and one short line under the fairness note, in the Tide layout (D-021). Copy is the founder's (D-005). Element id `#tipLink` so 1.2 can count clicks. | footer HTML + one line in render | Link present in both themes, print layout hides it, `test_ui` asserts id. TP-27 |
+| 1.6 | **"What's missing?" feedback link.** One link on the page that lets a visitor say what they wanted and did not find. Where it points (a GitHub issue form, a mail link, a form) and every word of it are the founder's (D-005). Added 2026-12-05. If it ships after 1.2, it gets a `feedback_click` event. | one link + one handler | Link present in both themes, hidden in print; `test_ui` asserts its id. TP id reserved when the task is drafted. |
 | 1.5 | **Share the board as an image.** "Save image" button exports the SVG board (plus the player cards in fair mode) as a PNG for WhatsApp, Reddit and BGG. Include the classic sea ring (a CSS `clip-path` on `.boardwrap`, not part of the SVG) and honour the active theme. Button in the secondary row next to `#today`. Client-side only. | one function + one toolbar button | PNG downloads at 2x, matches the on-screen theme, golden untouched. TP-28..29 |
 
 - **Status:** 1.5 posted 2026-10-29 as #20 (AI solver, `bounty-12.60`; the label carries Koduo's fee on top of
-  the D-010 $12). 1.1 to 1.4 drafted 2026-10-26, not yet posted.
+  the D-010 $12). 1.1, 1.3 and 1.4 drafted 2026-10-26, not yet posted. **1.2 built in-house 2026-12-05**
+  (attended /orchestrate, D-035..D-040 written first; one Opus worktree built `index.html`, the
+  `test_ui` section and `test/test_analytics_live.mjs`; one review round, which made `before_send` drop
+  the library's own `$set` event). `npm test` green from the landed tree: golden identical, ui 306/306,
+  tide, page, balance 100 seeds, assets after re-rendering the previews; TP-48 20/20 against the real
+  `array.js`. `PH_KEY` is empty, so the page sends nothing yet. Uncommitted in the working tree. 1.6
+  (feedback link) added, not drafted.
 
 ## Step 2 — Founder ops and research, same fortnight
 Nothing here is code. Order is by what unblocks the most.
@@ -91,8 +106,13 @@ Nothing here is code. Order is by what unblocks the most.
    traffic pattern is a date-seeded daily board with a share card (static fit); CATAN's IP policy
    calls even indirect income commercial exploitation, which puts the tip link (D-004, Step 1.4)
    in question until the founder decides. Feeds Step 3.
-5. **Post.** One r/Catan post and one BGG thread after Step 1 ships (fair settlements + Seafarers +
-   phone install). Copy is the founder's.
+5. **Post.** One r/Catan post and one BGG thread **once 1.2 is live and collecting** (D-040, 2026-12-05:
+   gated on 1.2 only, no longer on all of Step 1). Copy is the founder's.
+6. **Read Search Console (added 2026-12-05).** Before the post and again at the gate: Performance for
+   the last 28 days against the previous 28 (clicks, impressions, average position, split by country,
+   US first) and Pages → indexing status of `/`. This is the one place that can say whether the US drop
+   below is a search-ranking change or fewer direct visits; Vercel Analytics cannot. Founder reads it
+   (padfootsush Google account); the numbers go in this file's Current State.
 
 - **Status (2026-10-26):** **2.2 shipped.** `harbormaster.fyi` and `www` (308 to apex) added to the
   Vercel project, Porkbun DNS set to Vercel's recommended records (A `216.198.79.1` + `64.29.17.1`,
@@ -137,7 +157,9 @@ Nothing here is code. Order is by what unblocks the most.
   tokens, og-image 200, old host 308 to the apex, first CI run with all six suites green (1m39s). Sitemap
   lastmod 2026-10-28 live after the second deploy; the live checks all green at ~02:05 IST.
 
-## Step 4 — The 60-day gate (late December 2026)
+## Step 4 — The 60-day gate (2026-12-25)
+The date stays 60 days from the 2026-10-26 baseline (founder, 2026-12-05), knowing the usage events will
+cover only the days since 1.2 went live; visitors and countries cover the whole window.
 Three numbers decide it: monthly visitors, share from outside India, and whether a single tip
 arrived. If visitors are in the thousands and tips are nonzero, open the paid-tier question, starting
 with the trademark (D-001). Otherwise Harbormaster stays a well-made free tool and a Koduo dogfood

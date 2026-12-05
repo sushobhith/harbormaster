@@ -170,7 +170,7 @@ their call.
 node test/test_golden.mjs "$PWD"             # classic outputs byte-identical to the frozen baseline
 node test/test_balance.mjs "$PWD" 100        # from repo root; needs playwright importable
 node test/test_page.mjs "$PWD"               # render/theme/constraint smoke test
-node test/test_ui.mjs "$PWD"                 # toolbar, hash, copy link, history, Today's board TP-41..44 (202 assertions)
+node test/test_ui.mjs "$PWD"                 # toolbar, hash, copy link, history, Today's board TP-41..44, analytics TP-23..25 (306 assertions)
 node test/test_tide.mjs "$PWD"               # TP-35..38 theme, ids, 390px layout, contrast; TP-47 tile hue/ΔE
 node test/test_assets.mjs "$PWD"             # TP-39/40 fonts + og; TP-45 CI runs every suite; TP-46 previews current
 ```
@@ -221,6 +221,22 @@ cosmetic; the two-step alias to harbormaster.vercel.app is still required.
 FAQ `<details>` in the footer + FAQPage JSON-LD in head; sitemap has `<lastmod>` — bump it on
 content deploys. Still user-action-pending: Google Search Console verification + sitemap
 submission, Bing import, Reddit/BGG backlinks.
+
+## Usage analytics (Step 1.2, built 2026-12-05, D-035..D-039)
+
+PostHog US cloud (D-041), cookieless always, every automatic capture off. The block sits at the end of the IIFE in
+`index.html`: `PH_KEY` (empty = off), `track(name, props)` and `loadAnalytics()`. Analytics is on only
+with a key **and** on `harbormaster.fyi` (or with the test override `window.__hmAnalytics = {key}`), so
+`file://`, localhost, preview hosts and CI send nothing. No stub snippet: our loader appends
+`us-assets.i.posthog.com/static/array.js` after the first `generate()` and must never define
+`window.posthog` itself. `track()` is called from click handlers and once at startup (`page_open`),
+**never from `generate()`**, so `__hm.run` and the generation suites emit nothing. The twelve events and
+their props are the table in D-038; a new control gets one `track()` call and one TP-23 assertion.
+`before_send` drops the library's own `$`-events and strips the hash (the seed) from URLs. Cookieless
+mode must also be on in the PostHog project settings or events are dropped. `test_ui` §13 covers
+TP-23..25 with a stubbed `array.js`; `node test/test_analytics_live.mjs "$PWD"` (TP-48, by hand, needs
+network, not in `npm test`) checks the real library: no cookie or storage, only our events, requests
+aborted before ingest.
 
 ## Backlog / ideas the user may ask for
 

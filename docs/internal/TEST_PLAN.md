@@ -7,7 +7,7 @@ Existing suites (all run in CI on every PR, `.github/workflows/ci.yml`):
 | Balance | `test/test_balance.mjs` | hard invariants 0 across 100 seeds × 3-6 players; value-gap distribution |
 | Page | `test/test_page.mjs` | render, theme, constraint smoke |
 | Golden | `test/test_golden.mjs` | classic output byte-identical to `test/golden_classic.json` (protects shared links) |
-| UI | `test/test_ui.mjs` | toolbar, hash, copy-link, history, toggles (151 assertions) |
+| UI | `test/test_ui.mjs` | toolbar, hash, copy-link, history, toggles, analytics events (306 assertions) |
 
 Rule: a guard is proven by making it fail first. A test that has never been red is not a test.
 
@@ -18,9 +18,9 @@ Rule: a guard is proven by making it fail first. A test that has never been red 
 | TP-20 | 1.1 | `manifest.webmanifest` served, linked from `<head>`, valid per Lighthouse PWA audit |
 | TP-21 | 1.1 | service worker registers; second load with network blocked renders a board |
 | TP-22 | 1.1 | `test_golden` unchanged (no script change in the generation path) |
-| TP-23 | 1.2 | each of the eight events fires exactly once per matching click (`test_ui`, PostHog stubbed) |
-| TP-24 | 1.2 | no cookie is set and no `localStorage` key written by analytics after a full session |
-| TP-25 | 1.2 | analytics load failure (script blocked) does not break generation |
+| TP-23 | 1.2 | D-038: each of the twelve events fires exactly once per matching click with its props (`test_ui`, `array.js` stubbed by a route); nothing on a pressed-segment click or Back; `page_open.shared` true on a fresh `#s=` link, false with no hash and after a reload; events sent before the script loads arrive once. `tip_click` joins with 1.4. **Green 2026-12-05** (`test_ui` 306/306, 224 before); red on the unchanged page (56 FAIL lines), with `track("board_new")` doubled, and with a `track()` moved into `generate()` (22 FAIL lines incl. `Back sends nothing`) |
+| TP-24 | 1.2 | D-036: after a session that presses every control, `document.cookie` is empty, `localStorage` holds no key but `hm-theme`, `sessionStorage` is empty; the recorded `init` config equals D-036 key by key; `before_send` returns `null` for `$set` and strips the hash. **Green 2026-12-05**; red with a `localStorage.setItem("x","1")` in the loader, with `autocapture: true`, with the strip limited to `properties`, and with the `$`-drop absent. The cookie half cannot go red on `file://` (Chromium ignores cookies there); TP-48 carries it |
+| TP-25 | 1.2 | D-037: with `array.js` aborted the board draws, every control works, no page error; with no override (how every other suite loads the page) no request goes to a `posthog.com` host. **Green 2026-12-05**; red with the `try/catch` removed (13 page errors, board not drawn; the per-control spot checks stayed green because each handler updates the page before `track` runs) and with the host condition removed and a key set (`array.js` requested) |
 | TP-26 | 1.3 | workflow: deploy job runs only after CI job succeeds; alias step present; smoke `GET /og-image.png` → 200 |
 | TP-27 | 1.4 | `#tipLink` present in light and dark; absent in `@media print` |
 | TP-28 | 1.5 | "Save image" produces a PNG ≥ 2× the SVG box, non-empty, in the current theme |
@@ -58,3 +58,9 @@ Rule: a guard is proven by making it fail first. A test that has never been red 
 | TP-45 | D-033 | `test_assets`: every `test:*` script in `package.json` except `test:quick` appears as a `run: npm run test:<name>` line in `.github/workflows/ci.yml` | green 2026-10-28, proven red on the pre-change `ci.yml` (`test:tide`, `test:assets` steps missing) |
 | TP-46 | D-033 | `test_assets`: every image `README.md` or `docs/og-card.html` references under `docs/assets/` exists; no png or gif under `docs/assets/` is unreferenced by those two files or `scripts/`; outside CI each referenced png or gif's mtime is not older than `index.html`'s | green 2026-10-28, proven red on the pre-change tree (four orphan old-look pngs) and by `touch index.html` (both previews older) |
 | TP-47 | D-030 | `test_tide`, both schemes: the eight tile tokens read with `getComputedStyle`; water hue within 195°–235°; pairwise CIE76 ΔE ≥ 20 for every tile pair, wheat/gold ≥ 15; TP-38 unchanged and green | green 2026-10-28 (Night min pair wheat/gold 17.7 ≥ 15, Day min 22.6; water 206°/204°), proven red on the live palette (water 172°/164°; 11 FAIL lines incl. desert/sea 18.0, sheep/desert 18.4, wood/sea 18.6) |
+
+## Step 1.2 — usage analytics (D-035..D-039)
+
+| Id | Decision | Assertion | Status |
+|---|---|---|---|
+| TP-48 | D-039 | `test/test_analytics_live.mjs`, by hand, not in `npm test`: page served on `127.0.0.1` with the real `array.js` and no stub snippet; `window.posthog.init` is a function; a capture request reaches `us.i.posthog.com` (recorded, aborted); no cookie, `localStorage` (beyond `hm-theme`) or `sessionStorage` entry written by the library; every event in the decoded batch is a D-038 name and no value contains `#` | green 2026-12-05 (20/20; requests: `array.js` and `POST us.i.posthog.com/e/` only), run by the builder and again from the landed tree. Red with `cookieless_mode` and `persistence` removed (real `ph_phc_…_posthog` cookie, localStorage and sessionStorage keys) and before the `$`-drop (`$set` in the batch). The test presents a normal Chrome user agent, because the library drops events from headless browsers |
