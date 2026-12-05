@@ -615,6 +615,220 @@ check('TP-43 __hm.run(today seed) equals __hm.run(clicked seed)', runLink === ru
 await unfrozen.close();
 await t4a.p.close();
 
+// --- 13. analytics (TP-23..25, D-036..D-039) ---
+// Everything above runs with analytics OFF (file://, no override). Here a second context sets the
+// test override and serves a stub array.js, so no request ever reaches PostHog.
+const PH_STUB = `window.__ph = { init: [], events: [] };
+window.posthog = {
+  init(k, c) { window.__ph.init.push({ k, c }); },
+  capture(n, p) { window.__ph.events.push({ n, p: JSON.parse(JSON.stringify(p)) }); },
+};`;
+// route: 'stub' | 'abort' | a Promise (fulfil the stub once it resolves)
+const anaContext = async (override, route = 'stub') => {
+  const c = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
+  const requests = [];
+  c.on('request', r => { try { if (new URL(r.url()).hostname.includes('posthog.com')) requests.push(r.url()); } catch (_) {} });
+  await c.addInitScript(o => {
+    if (o !== undefined) window.__hmAnalytics = o;
+    window.print = () => {};
+    navigator.canShare = () => true;
+    navigator.share = async () => {};
+  }, override);
+  // registered first so the array.js route below (registered last) takes precedence over it
+  await c.route(/posthog\.com/, r => r.abort()); // anything else on a posthog host never leaves
+  await c.route('**/static/array.js', async r => {
+    if (route === 'abort') return r.abort();
+    if (route !== 'stub') await route;
+    return r.fulfill({ status: 200, contentType: 'application/javascript', body: PH_STUB });
+  });
+  const errors = [];
+  const p = await c.newPage();
+  p.on('pageerror', e => errors.push(String(e)));
+  return { c, p, requests, errors };
+};
+const phReady = p => p.waitForFunction(() => window.__ph && window.__ph.init.length > 0, null, { timeout: 5000 }).then(() => true, () => false);
+const canon = o => JSON.stringify(Object.fromEntries(Object.entries(o || {}).sort(([x], [y]) => (x < y ? -1 : 1))));
+const phEvents = p => p.evaluate(() => (window.__ph ? window.__ph.events : []));
+const phOpen = async (p, hash) => {
+  await p.goto(`file://${dir}/index.html${hash}`);
+  await p.waitForFunction(hasBoard, null, { timeout: 5000 }).catch(() => {});
+  return phReady(p);
+};
+
+// TP-23: page_open once per load; shared / today
+{
+  const a = await anaContext({ key: 'phc_test' });
+  const loaded = await phOpen(a.p, '#s=abc&p=4');
+  check('TP-23 board draws with analytics on', await a.p.evaluate(hasBoard));
+  check('TP-23 stub array.js loads when the override has a key', loaded);
+  let ev = await phEvents(a.p);
+  check('TP-23 page_open fires once on a shared link', ev.length === 1 && ev[0].n === 'page_open', JSON.stringify(ev));
+  check('TP-23 page_open on #s=abc&p=4: shared true, today false, state props',
+    ev[0] && canon(ev[0].p) === canon({ players: 4, mode: 'fair', map: 'classic', shared: true, today: false }), JSON.stringify(ev[0]));
+  await a.p.reload();
+  await a.p.waitForFunction(hasBoard, null, { timeout: 5000 }).catch(() => {});
+  await phReady(a.p);
+  ev = await phEvents(a.p);
+  check('TP-23 page_open after reload of the link: shared false', ev.length === 1 && ev[0].n === 'page_open' && ev[0].p.shared === false, JSON.stringify(ev));
+  await a.p.goto('about:blank');
+  await phOpen(a.p, '');
+  ev = await phEvents(a.p);
+  check('TP-23 page_open with no hash: shared false, exactly one event', ev.length === 1 && ev[0].n === 'page_open' && ev[0].p.shared === false && ev[0].p.today === false, JSON.stringify(ev));
+  const t = await a.c.newPage();
+  await t.clock.setFixedTime(FROZEN);
+  await phOpen(t, `#s=${TODAY}&p=5&map=sea`);
+  ev = await phEvents(t);
+  check('TP-23 page_open on a today-seed link (frozen clock): today true, shared true',
+    ev.length === 1 && canon(ev[0].p) === canon({ players: 5, mode: 'fair', map: 'sea', shared: true, today: true }), JSON.stringify(ev));
+  await t.close();
+
+  // every control, one event per click, props = state after the click
+  const p = a.p;
+  await phOpen(p, '#s=evtest&p=4');
+  const step = async (label, act, exp) => {
+    const n0 = (await phEvents(p)).length;
+    await act();
+    await p.waitForTimeout(exp ? 30 : 150);
+    const ev = await phEvents(p);
+    const added = ev.slice(n0);
+    if (!exp) { check(`TP-23 ${label} sends nothing`, added.length === 0, JSON.stringify(added)); return; }
+    check(`TP-23 ${label} sends exactly one ${exp.n}`, added.length === 1 && added[0].n === exp.n, JSON.stringify(added));
+    check(`TP-23 ${label} props`, added.length >= 1 && canon(added[0].p) === canon(exp.p), JSON.stringify(added[0]?.p));
+  };
+  const st = (players, mode, map, own = {}) => ({ players, mode, map, ...own });
+  await step('#newBoard', () => p.click('#newBoard'), { n: 'board_new', p: st(4, 'fair', 'classic') });
+  await step('Back', async () => { await p.goBack(); await p.waitForFunction(() => document.getElementById('seedLabel').textContent === 'evtest', null, { timeout: 5000 }).catch(() => {}); }, null);
+  await step('#today', () => p.click('#today'), { n: 'board_today', p: st(4, 'fair', 'classic') });
+  await step('#reroll', () => p.click('#reroll'), { n: 'board_reroll', p: st(4, 'fair', 'classic') });
+  await step('#noPorts on', () => p.click('#noPorts'), { n: 'option_toggle', p: st(4, 'fair', 'classic', { option: 'no_ports', on: true }) });
+  await step('#noPorts off', () => p.click('#noPorts'), { n: 'option_toggle', p: st(4, 'fair', 'classic', { option: 'no_ports', on: false }) });
+  await step('#allRes on', () => p.click('#allRes'), { n: 'option_toggle', p: st(4, 'fair', 'classic', { option: 'all_res', on: true }) });
+  await step('#players 6', () => p.click('#players button[data-n="6"]'), { n: 'players_set', p: st(6, 'fair', 'classic') });
+  await step('#players 6 again (already pressed)', () => p.click('#players button[data-n="6"]'), null);
+  await step('#map sea', () => p.click('#map button[data-map="sea"]'), { n: 'map_toggle', p: st(6, 'fair', 'sea') });
+  await step('#map sea again (already pressed)', () => p.click('#map button[data-map="sea"]'), null);
+  await step('#mode board', () => p.click('#mode button[data-mode="board"]'), { n: 'mode_toggle', p: st(6, 'board', 'sea') });
+  await step('#mode board again (already pressed)', () => p.click('#mode button[data-mode="board"]'), null);
+  await step('#copy', () => p.click('#copy'), { n: 'link_copy', p: st(6, 'board', 'sea') });
+  await step('#saveImg', () => p.click('#saveImg'), { n: 'save_image', p: st(6, 'board', 'sea') });
+  await step('#print', () => p.click('#print'), { n: 'print', p: st(6, 'board', 'sea') });
+  const nextTheme = await p.evaluate(() => (document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+  await step('#theme', () => p.click('#theme'), { n: 'theme_toggle', p: st(6, 'board', 'sea', { theme: nextTheme }) });
+  await step('#mode fair', () => p.click('#mode button[data-mode="fair"]'), { n: 'mode_toggle', p: st(6, 'fair', 'sea') });
+  const all = await phEvents(p);
+  check('TP-23 no event carries the seed', all.every(e => !JSON.stringify(e.p).includes('evtest') && !('seed' in e.p)), JSON.stringify(all));
+  check('TP-23 no tip_click event', all.every(e => e.n !== 'tip_click'));
+
+  // TP-24: storage and init config after a session that pressed every control
+  const store = await p.evaluate(() => ({ cookie: document.cookie, ls: Object.keys(localStorage), ss: Object.keys(sessionStorage) }));
+  check('TP-24 document.cookie is empty (cannot go red on file://; TP-48 carries it live)', store.cookie === '', store.cookie);
+  check('TP-24 localStorage keys are a subset of ["hm-theme"]', store.ls.every(k => k === 'hm-theme'), JSON.stringify(store.ls));
+  check('TP-24 sessionStorage is empty', store.ss.length === 0, JSON.stringify(store.ss));
+  const cfg = await p.evaluate(() => {
+    const i = window.__ph ? window.__ph.init : [];
+    const { k, c } = i[0] || {};
+    const plain = {};
+    for (const key of Object.keys(c || {})) if (key !== 'before_send') plain[key] = c[key];
+    let bs = null;
+    if (c && typeof c.before_send === 'function') {
+      const e = { event: 'x', properties: { $current_url: 'https://harbormaster.fyi/#s=abc&p=4', title: 'a#b' },
+        $set_once: { $initial_current_url: 'https://harbormaster.fyi/#s=abc&p=4' } };
+      const r = c.before_send(e);
+      bs = { same: r === e, url: r && r.properties.$current_url, title: r && r.properties.title,
+        initial: r && r.$set_once.$initial_current_url };
+      const lib = c.before_send({ event: '$set', properties: { $current_url: 'https://harbormaster.fyi/#s=abc' }, $set_once: { $initial_host: 'harbormaster.fyi' } });
+      const own = { event: 'page_open', properties: { players: 4, $current_url: 'https://harbormaster.fyi/#s=abc&p=4' } };
+      const ownR = c.before_send(own);
+      bs.libraryEvent = lib === null ? 'null' : JSON.stringify(lib);
+      bs.ownSame = ownR === own;
+      bs.ownUrl = ownR && ownR.properties && ownR.properties.$current_url;
+    }
+    return { inits: i.length, k, keys: Object.keys(c || {}).sort(), plain, bsType: typeof (c && c.before_send), bs };
+  });
+  const D036 = {
+    api_host: 'https://us.i.posthog.com', defaults: '2026-08-30', cookieless_mode: 'always',
+    persistence: 'memory', autocapture: false, capture_pageview: false, capture_pageleave: false,
+    disable_session_recording: true, disable_surveys: true, advanced_disable_flags: true,
+    capture_dead_clicks: false, rageclick: false, capture_exceptions: false, capture_heatmaps: false,
+    capture_performance: false, disable_external_dependency_loading: true,
+  };
+  check('TP-24 init called once with key phc_test', cfg.inits === 1 && cfg.k === 'phc_test', JSON.stringify({ inits: cfg.inits, k: cfg.k }));
+  check('TP-24 init config has exactly the D-036 keys', JSON.stringify(cfg.keys) === JSON.stringify([...Object.keys(D036), 'before_send'].sort()), JSON.stringify(cfg.keys));
+  for (const [key, val] of Object.entries(D036)) {
+    check(`TP-24 config ${key} === ${JSON.stringify(val)}`, cfg.plain[key] === val, `got ${JSON.stringify(cfg.plain[key])}`);
+  }
+  check('TP-24 before_send is a function', cfg.bsType === 'function');
+  check('TP-24 before_send strips the hash from $current_url and returns the event',
+    cfg.bs && cfg.bs.same && cfg.bs.url === 'https://harbormaster.fyi/' && cfg.bs.title === 'a#b', JSON.stringify(cfg.bs));
+  check('TP-24 before_send returns null for a library $-event ($set)', cfg.bs && cfg.bs.libraryEvent === 'null', JSON.stringify(cfg.bs));
+  check('TP-24 before_send keeps page_open, hash stripped', cfg.bs && cfg.bs.ownSame && cfg.bs.ownUrl === 'https://harbormaster.fyi/', JSON.stringify(cfg.bs));
+  check('TP-24 before_send also strips the hash from $set_once.$initial_current_url',
+    cfg.bs && cfg.bs.initial === 'https://harbormaster.fyi/', JSON.stringify(cfg.bs));
+  check('TP-23/24 stub context: no page errors', a.errors.length === 0, a.errors.join(' | '));
+  await a.c.close();
+}
+
+// TP-23: events sent before array.js arrives are flushed exactly once, in order, after it loads
+{
+  let release;
+  const gate = new Promise(r => { release = r; });
+  const a = await anaContext({ key: 'phc_test' }, gate);
+  await a.p.goto(`file://${dir}/index.html#s=queue&p=4`, { waitUntil: 'domcontentloaded' });
+  await a.p.waitForFunction(hasBoard, null, { timeout: 5000 }).catch(() => {});
+  await a.p.click('#newBoard');
+  await a.p.click('#players button[data-n="5"]');
+  const early = await a.p.evaluate(() => !!window.__ph);
+  release();
+  const loaded = await phReady(a.p);
+  await a.p.waitForTimeout(200);
+  const ev = await phEvents(a.p);
+  check('TP-23 queue: stub had not loaded when the clicks happened', early === false);
+  check('TP-23 queue: page_open, board_new, players_set each arrive once, in order, after load',
+    loaded && JSON.stringify(ev.map(e => e.n)) === JSON.stringify(['page_open', 'board_new', 'players_set']), JSON.stringify(ev.map(e => e.n)));
+  check('TP-23 queue: queued players_set carries players 5', ev[2] && ev[2].p.players === 5, JSON.stringify(ev[2]));
+  await a.c.close();
+}
+
+// TP-25(a): array.js fails to load; the page still works and nothing throws
+{
+  const a = await anaContext({ key: 'phc_test' }, 'abort');
+  await a.p.goto(`file://${dir}/index.html#s=abortcase&p=4`);
+  const drew = await a.p.waitForFunction(hasBoard, null, { timeout: 5000 }).then(() => true, () => false);
+  check('TP-25a board draws when array.js is aborted', drew);
+  const q = () => a.p.evaluate(() => ({ seed: document.getElementById('seedLabel').textContent,
+    hexes: document.querySelectorAll('#board polygon').length, theme: document.documentElement.dataset.theme }));
+  const b0 = await q();
+  await a.p.click('#newBoard').catch(() => {});
+  const b1 = await q();
+  check('TP-25a new board changes the seed', b1.seed !== b0.seed, JSON.stringify([b0.seed, b1.seed]));
+  await a.p.click('#players button[data-n="6"]').catch(() => {});
+  check('TP-25a players 6 changes hex count to 30', (await q()).hexes === 30, `got ${(await q()).hexes}`);
+  await a.p.click('#theme').catch(() => {});
+  check('TP-25a theme toggles', (await q()).theme !== b1.theme);
+  for (const sel of ['#reroll', '#noPorts', '#allRes', '#copy', '#saveImg', '#print', '#map button[data-map="sea"]', '#mode button[data-mode="board"]', '#today']) {
+    await a.p.click(sel).catch(() => {});
+  }
+  await a.p.waitForTimeout(300);
+  check('TP-25a zero page errors with array.js aborted', a.errors.length === 0, a.errors.join(' | '));
+  await a.c.close();
+}
+
+// TP-25(b)/(c): no override, or an override with an empty key: nothing loads, nothing is requested
+for (const [label, override] of [['(b) no override', undefined], ['(c) empty key', { key: '' }]]) {
+  const a = await anaContext(override);
+  await a.p.goto(`file://${dir}/index.html#s=offcase&p=4`);
+  await a.p.waitForFunction(hasBoard, null, { timeout: 5000 }).catch(() => {});
+  await a.p.click('#newBoard');
+  await a.p.click('#players button[data-n="5"]');
+  await a.p.click('#theme');
+  await a.p.waitForTimeout(300);
+  const el = await a.p.evaluate(() => document.querySelectorAll('script[src*="posthog"]').length);
+  check(`TP-25${label}: zero requests to any posthog.com host`, a.requests.length === 0, JSON.stringify(a.requests));
+  check(`TP-25${label}: no script[src*="posthog"] element`, el === 0, `got ${el}`);
+  check(`TP-25${label}: zero page errors`, a.errors.length === 0, a.errors.join(' | '));
+  await a.c.close();
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 await browser.close();
 process.exit(fail ? 1 : 0);

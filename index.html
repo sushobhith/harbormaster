@@ -1181,28 +1181,34 @@ function readHash(){
 }
 document.getElementById("players").addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
+  const was=state.players;
   document.querySelectorAll("#players button").forEach(x=>x.setAttribute("aria-pressed",x===b));
   state.players=+b.dataset.n; state.board=null; generate(true);
+  if(state.players!==was)track("players_set");
 });
 document.getElementById("map").addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
+  const was=state.map;
   document.querySelectorAll("#map button").forEach(x=>x.setAttribute("aria-pressed",x===b));
   state.map=b.dataset.map; state.board=null; generate(true);
+  if(state.map!==was)track("map_toggle");
 });
-document.getElementById("newBoard").onclick=()=>{state.seed=newSeed();state.board=null;generate(true,"push")};
-document.getElementById("today").onclick=()=>{state.seed=todaySeed();state.board=null;generate(true,"push")};
-document.getElementById("reroll").onclick=()=>generate(false);
+document.getElementById("newBoard").onclick=()=>{state.seed=newSeed();state.board=null;generate(true,"push");track("board_new")};
+document.getElementById("today").onclick=()=>{state.seed=todaySeed();state.board=null;generate(true,"push");track("board_today")};
+document.getElementById("reroll").onclick=()=>{generate(false);track("board_reroll")};
 document.getElementById("noPorts").onclick=e=>{
   state.noPorts=!state.noPorts;
   e.target.setAttribute("aria-pressed",state.noPorts);
   generate(false); // same board, re-deal the starting spots
+  track("option_toggle",{option:"no_ports",on:state.noPorts});
 };
 document.getElementById("allRes").onclick=e=>{
   state.allRes=!state.allRes;
   e.target.setAttribute("aria-pressed",state.allRes);
   generate(false); // same board, re-deal so everyone lands all five resources
+  track("option_toggle",{option:"all_res",on:state.allRes});
 };
-document.getElementById("print").onclick=()=>window.print();
+document.getElementById("print").onclick=()=>{track("print");window.print()};
 async function saveImage(){
   const btn=document.getElementById("saveImg");
   btn.textContent="Saving\u2026";
@@ -1382,13 +1388,16 @@ async function saveImage(){
   }
   btn.textContent="Save image";
 }
-document.getElementById("saveImg").onclick=saveImage;
+document.getElementById("saveImg").onclick=()=>{track("save_image");saveImage()};
 document.getElementById("mode").addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
+  const was=state.mode;
   document.querySelectorAll("#mode button").forEach(x=>x.setAttribute("aria-pressed",x===b));
   state.mode=b.dataset.mode; generate(false);
+  if(state.mode!==was)track("mode_toggle");
 });
 document.getElementById("copy").onclick=async e=>{
+  track("link_copy");
   const mp=(state.mode==="board"?"&m=board":"")+(state.map==="sea"?"&map=sea":"")
     +(state.noPorts?"&np=1":"");
   const link=location.href.split("#")[0]+`#s=${state.seed}&p=${state.players}${mp}`;
@@ -1452,15 +1461,66 @@ document.getElementById("theme").onclick=()=>{
   themeOverride=next;
   try{localStorage.setItem("hm-theme",next);}catch(_){}
   applyTheme();
+  track("theme_toggle",{theme:next});
 };
 for(const mq of [darkMQ,printMQ]){ if(!mq)continue;
   if(mq.addEventListener)mq.addEventListener("change",applyTheme);
   else if(mq.addListener)mq.addListener(applyTheme);
 }
+/* ---------- usage analytics (D-036..D-038) ----------
+   OFF unless a key is set AND the host is harbormaster.fyi (or the test override window.__hmAnalytics
+   exists). OFF = no script element, no request, track() returns at once. Events come from click handlers
+   and page_open only, never from generate(), so __hm.run and the generation suites emit nothing.
+   No stub snippet and no window.posthog of our own: the real array.js installs itself. */
+const PH_KEY="phc_wLwGQAB8V9ybavCJkUwSiGuXhHUTDbCTktAQziTqLLFX"; // public write-only project token; gitleaks:allow
+const phKey=window.__hmAnalytics!==undefined?((window.__hmAnalytics&&window.__hmAnalytics.key)||""):PH_KEY; // an override's key is the only key
+let phState=phKey&&(location.hostname==="harbormaster.fyi"||window.__hmAnalytics!==undefined)?"queue":"off";
+const phQueue=[];
+function track(name,props){
+  if(phState==="off")return;
+  try{
+    const p=Object.assign({players:state.players,mode:state.mode,map:state.map},props);
+    if(phState==="live")window.posthog.capture(name,p);
+    else if(phQueue.length<50)phQueue.push([name,p]);
+  }catch(_){}
+}
+function phDrop(){phState="off";phQueue.length=0}
+function loadAnalytics(){
+  if(phState==="off")return;
+  const s=document.createElement("script");
+  s.async=true;
+  s.src="https://us-assets.i.posthog.com/static/array.js";
+  s.onload=()=>{try{
+    window.posthog.init(phKey,{
+      api_host:"https://us.i.posthog.com",defaults:"2026-08-30",cookieless_mode:"always",
+      persistence:"memory",autocapture:false,capture_pageview:false,capture_pageleave:false,
+      disable_session_recording:true,disable_surveys:true,advanced_disable_flags:true,
+      capture_dead_clicks:false,rageclick:false,capture_exceptions:false,capture_heatmaps:false,
+      capture_performance:false,disable_external_dependency_loading:true,
+      before_send:e=>{
+        // only our twelve D-038 events leave the page: drop the library's own $-events ($set etc.)
+        if(e&&typeof e.event==="string"&&e.event[0]==="$")return null;
+        // the hash carries the seed: never send it
+        for(const k of ["properties","$set","$set_once"]){const o=e&&e[k];
+          if(o&&typeof o==="object")for(const q in o)
+            if(/current_url$/.test(q)&&typeof o[q]==="string")o[q]=o[q].split("#")[0];}
+        return e;
+      }
+    });
+    phState="live";
+    for(const [n,p] of phQueue.splice(0))window.posthog.capture(n,p);
+  }catch(_){phDrop()}};
+  s.onerror=phDrop;
+  document.head.appendChild(s);
+}
 applyTheme();
+// read before the first generate(), whose replaceState makes history.state non-null
+const phShared=new URLSearchParams(location.hash.slice(1)).has("s")&&history.state===null;
 readHash();
 syncControls();
+track("page_open",{shared:phShared,today:state.seed===todaySeed()});
 generate(true,"replace",history.state?.hash===location.hash?history.state.placement:null);
+loadAnalytics();
 })();
 </script>
 
