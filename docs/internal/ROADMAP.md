@@ -11,10 +11,13 @@ weekday time (vault `ACTION_BOARD.md`).
 
 <!-- Now = the single current focus. Per-step detail lives in that step's Status line, never here. -->
 
-- **Now:** **1.2 built 2026-12-05, not committed, not live: waiting on the founder** to (1) create the
-  PostHog project (US cloud, D-041; project 792687 exists), (2) switch cookieless mode on in its settings (events are dropped otherwise),
-  (3) paste the key into `PH_KEY` in `index.html`, (4) commit and deploy. Then 2.6 (Search Console read)
-  and 2.5 (the post, D-040). Detail in the Step 1 Status line.
+- **Now:** **1.2 live 2026-12-05** (`harbormaster-3wb2q5gxa`, commits `51302cb`..`251b2c9`, old host aliased,
+  `verify_live` 10/10, TP-30 green; the live page carries the key and the US loader, D-041). Cookieless
+  tracking switched on in the PostHog project (792687) by the founder the same evening. **Not yet seen: a
+  first real event in PostHog's Activity page** (a normal browser on `harbormaster.fyi`; scripted browsers
+  are ignored by the library). With cookieless on, PostHog does not add country to events, so countries
+  still come from Vercel Analytics. Not pushed to origin. Next: 2.6 (Search Console read), then 2.5 (the
+  post, D-040).
 - **Earlier:** **Step 1 running.** 1.5 posted 2026-10-29 as issue #20 (`Share board as image`, Koduo AI lane,
   label `bounty-12.60`, thin owner-style text on purpose: the plan step must find the sea ring, themes, fair-mode
   cards and the golden test in the repo docs itself, and did). Plan approved as is 2026-10-29 ~14:30 IST (no edit box);
@@ -75,7 +78,7 @@ plan step is what turns it into a spec; the TP ids in `TEST_PLAN.md` are what th
   `test_ui` section and `test/test_analytics_live.mjs`; one review round, which made `before_send` drop
   the library's own `$set` event). `npm test` green from the landed tree: golden identical, ui 306/306,
   tide, page, balance 100 seeds, assets after re-rendering the previews; TP-48 20/20 against the real
-  `array.js`. `PH_KEY` is empty, so the page sends nothing yet. Uncommitted in the working tree. 1.6
+  `array.js`. Key set and deployed the same evening (see Now). 1.6
   (feedback link) added, not drafted.
 
 ## Step 2 — Founder ops and research, same fortnight
