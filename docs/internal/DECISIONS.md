@@ -612,3 +612,150 @@ reversal is a new entry that names the old one. Founder calls are marked.
 - **Alternatives rejected:** per call: "Today", "Daily board"; "today" / "shared" beside the seed; the
   shorter cheat-sheet and FAQ answers; keeping "Themed" as the row name; republishing the artifact.
 - **Affects:** `index.html` secondary row, cheat sheet, FAQ and JSON-LD; `README.md`; `CLAUDE.md`.
+
+## D-035 — Step 1.2 (usage analytics) is built in-house, not as a Koduo task (2026-12-05, founder)
+- **Decision:** 1.2 is built directly with `/orchestrate`, not posted as a bounty issue. This reverses
+  D-006 for 1.2 only; 1.1, 1.3 and 1.4 stay Koduo drafts, 1.5 already went through Koduo.
+- **Why:** Founder's call 2026-12-05. Nothing is known about what visitors do on the page, the Step 4
+  gate is weeks away, and every day without events is a day the gate cannot read. A Koduo round trip
+  (post, plan, PR, review) costs days that an afternoon build does not.
+- **Alternatives rejected:** posting 1.2 as the next Koduo issue (slower; the dogfood count is already
+  served by 1.5 and the three remaining drafts).
+- **Affects:** ROADMAP Step 1 table and Status; D-006 (four Koduo tasks remain, one done).
+
+## D-036 — PostHog EU cloud, cookieless always, every automatic capture off (2026-12-05)
+- **Decision:** PostHog Cloud EU. `posthog.init(key, cfg)` with exactly: `api_host:
+  "https://eu.i.posthog.com"`, `defaults: "2026-08-30"`, `cookieless_mode: "always"`, `persistence:
+  "memory"`, `autocapture: false`, `capture_pageview: false`, `capture_pageleave: false`,
+  `disable_session_recording: true`, `disable_surveys: true`, `advanced_disable_flags: true`,
+  `capture_dead_clicks: false`, `rageclick: false`, `capture_exceptions: false`, `capture_heatmaps:
+  false`, `capture_performance: false`, `disable_external_dependency_loading: true`, and a
+  `before_send` that returns `null` for any event whose name starts with `$` and cuts everything from
+  `#` onward out of any `*current_url` value in `properties`, `$set` and `$set_once` (the hash carries
+  the seed, which a sharer can type by hand). `identify` is never called. Only the custom
+  events of D-038 are sent. Vercel Web Analytics stays for visitors and countries. This supersedes
+  D-003's "JS snippet" and its "eight events"; the tool choice of D-003 stands.
+- **Why:** D-003 left the free tier to be confirmed: 1M events a month, no card (founder, read off
+  posthog.com 2026-12-05). Cookieless-always means no cookie, no storage and no consent banner for an
+  EU and US audience; PostHog drops such events unless cookieless mode is also switched on in the
+  project settings, so that switch is a founder step before the key goes in. Every option name above
+  and the `2026-08-30` defaults date were found in the served `eu-assets.i.posthog.com/static/array.js`
+  on 2026-12-05 (`2026-08-30` is the newest date in its list). With every switch above off the library still sent one `$set` event of its own per page load, carrying 31
+  `$initial_*` values (seen in the live check 2026-12-05); no config key stops it, so `before_send`
+  drops it. The library also discards everything from a browser it takes for a bot (headless Chrome,
+  `navigator.webdriver`), so uptime checkers and scripted visits are never counted; that is left on.
+  Automatic captures are off because the
+  question is "which control do people press", and autocapture would spend the event budget on noise
+  and collect element text nobody chose to send.
+- **Alternatives rejected:** `cookieless_mode: "on_reject"` (needs a banner); leaving autocapture on
+  (noise, larger privacy surface); Umami (D-003's fallback, not needed); US cloud (audience and data
+  residency).
+- **Affects:** `index.html` script tail; TP-24; TP-48; founder steps (create the EU project, switch
+  cookieless on, paste the key).
+
+## D-037 — Own loader for `array.js`; empty key or foreign host means no-op; `track()` never throws (2026-12-05)
+- **Decision:** No official stub snippet. A constant `PH_KEY = ""` sits beside the loader. Analytics is
+  **on** only when the key is non-empty **and** (`location.hostname === "harbormaster.fyi"` or the
+  test override `window.__hmAnalytics` exists; the override may carry `{key}`). Off means: no script
+  element, no request, `track()` returns at its first line. On: after the first `generate()`, one
+  `<script async src="https://eu-assets.i.posthog.com/static/array.js">` is appended; `onload` calls
+  `window.posthog.init` (D-036) and flushes a queue; `onerror`, or a throw inside `onload`, drops
+  the queue and leaves `track()` a no-op for the rest of the page. `track(name, props)` adds
+  `players`, `mode`, `map` from `state` to every event, calls `capture` once loaded, queues (cap 50)
+  before that, and wraps everything in `try/catch`. The loader must not define `window.posthog`
+  itself: the served `array.js` returns early when it finds a `window.posthog` that has `init` and
+  no `_i` array, and otherwise assigns a real instance (read from its source 2026-12-05). `track()`
+  is called from click handlers only, never from `generate()`, so `__hm.run`, the golden test and the
+  balance suite cannot emit anything.
+- **Why:** The stub snippet is a page of minified proxy code whose only job is queueing calls made
+  before the library loads; a twelve-line queue does that for one method. The host check keeps
+  `file://`, localhost, Vercel preview hosts and CI silent once the real key is in the file: six
+  suites open the page hundreds of times and each would otherwise send a `page_open`. An empty key
+  lets the code land before the PostHog project exists.
+- **Alternatives rejected:** the official snippet (opaque, defines `window.posthog` early, harder to
+  prove inert); self-hosting `array.js` (a 400 KB file to keep current by hand); key in a `<meta>` tag
+  or env (no build step exists); gating on the key alone (test and preview traffic in the numbers).
+- **Affects:** `index.html` script tail; TP-23..25, TP-48; `CLAUDE.md` Architecture.
+
+## D-038 — The events: twelve now, `tip_click` with the tip link (2026-12-05)
+- **Decision:** One `track()` call per control, placed after the handler has updated `state`:
+
+  | Event | Fires on | Own props |
+  |---|---|---|
+  | `page_open` | once per page load, before the first `generate()` | `shared`, `today` |
+  | `board_new` | `#newBoard` click | |
+  | `board_today` | `#today` click | |
+  | `board_reroll` | `#reroll` click | |
+  | `players_set` | `#players` click that changes the value | |
+  | `map_toggle` | `#map` click that changes the value | |
+  | `mode_toggle` | `#mode` click that changes the value | |
+  | `option_toggle` | `#noPorts` / `#allRes` click | `option`: `no_ports` / `all_res`; `on` |
+  | `link_copy` | `#copy` click | |
+  | `save_image` | `#saveImg` click | |
+  | `print` | `#print` click | |
+  | `theme_toggle` | `#theme` click | `theme`: the new one |
+
+  Every event also carries `players`, `mode`, `map` (D-037). `page_open.shared` is true when the URL
+  hash has an `s` parameter and `history.state` is `null`, read before the first `generate()` writes
+  state; `today` is `state.seed === todaySeed()`. A click on the already-pressed segment button sends
+  nothing. Back/Forward (`popstate`) sends nothing. `tip_click` is reserved and ships with `#tipLink`
+  (1.4). The seed is never a property.
+- **Why:** These are the ROADMAP 1.2 ten minus the one whose control does not exist, plus the two
+  controls added since the row was written (Save image; the two fair-mode options) and the one fact
+  the gate most needs: whether anyone arrives on a link somebody else sent. The app calls
+  `replaceState` on every `generate()`, so a reload or a Back into the page has non-null state and a
+  first arrival on a link does not. A pressed-segment click changes nothing on screen, so counting it
+  would overstate use.
+- **Alternatives rejected:** one generic `control_click` event with a name prop (worse in PostHog's
+  UI, same code); sending the seed (free text a sharer can type); a separate event per option toggle;
+  firing from `generate()` (test traffic, and one click can call it more than once).
+- **Affects:** `index.html` handlers; TP-23; ROADMAP 1.2 row; TEST_PLAN ("eight events" corrected).
+
+## D-039 — Step 1.2 tests: stubbed in `test_ui`, one live check outside `npm test` (2026-12-05)
+- **Decision:** TP-23..25 are a new last section of `test/test_ui.mjs`. Its pages come from a second
+  browser context with `addInitScript(() => { window.__hmAnalytics = {key: "phc_test"} })` and a
+  `route("**/static/array.js")` that serves a stub recording `init` and `capture` calls. TP-23: each
+  D-038 event exactly once per matching click with its props, nothing on a pressed-segment click or
+  Back, `page_open.shared` true on a fresh `#s=` link and false with no hash and after a reload, and
+  events sent before the stub loads arrive once it does. TP-24: after a session that presses every
+  control, `document.cookie` is empty, `localStorage` holds no key but `hm-theme`, `sessionStorage`
+  is empty, and the recorded `init` config equals D-036 key by key. TP-25: with the route aborted the
+  board draws, every control still works and no page error fires; and with no override (the state
+  every other suite runs in) no request leaves for any `posthog.com` host. TP-48 is
+  `test/test_analytics_live.mjs`, run by hand, with no `package.json` script (TP-45 would pull it
+  into CI): it serves the repo on `127.0.0.1`, loads the **real** `array.js`, and asserts
+  `window.posthog.init` is a function with no stub snippet in the page, a capture request reaches
+  `eu.i.posthog.com` (recorded, then aborted), and no cookie, `localStorage` or `sessionStorage` entry
+  was written by the real library. Each guard is shown red first and the red is named in TEST_PLAN.
+- **Why:** A stub proves our calls; only the real library proves that `cookieless_mode: "always"`
+  writes nothing and that loading without the snippet works, and Chromium ignores cookies on
+  `file://`, so the cookie half of TP-24 is only meaningful over HTTP. The live check needs the
+  network, so it cannot gate CI.
+- **Alternatives rejected:** a separate `test_analytics.mjs` in `npm test` (D-032: the UI suite is
+  the UI suite); real `array.js` in CI (network flake, third-party change breaks the build); vendoring
+  a copy of `array.js` for tests (400 KB, goes stale).
+- **Affects:** `test/test_ui.mjs`, `test/test_analytics_live.mjs`, TEST_PLAN TP-23..25 and TP-48.
+
+## D-040 — The r/Catan and BoardGameGeek post (2.5) waits for 1.2 only (2026-12-05, founder)
+- **Decision:** Step 2.5 is gated on 1.2 being live and collecting, not on all of Step 1.
+- **Why:** Founder's call. The post is the one traffic event the project controls; it should land
+  when the page can record what the arrivals do, and it should not wait on phone install, deploy
+  automation or a tip link whose legality is still open (Step 2.4 finding).
+- **Alternatives rejected:** posting after all five Step 1 tasks (ROADMAP's earlier wording; weeks
+  more of falling traffic); posting before 1.2 (a spike nobody can read).
+- **Affects:** ROADMAP Step 2.5 and Status. Copy stays the founder's (D-005).
+
+## D-041 — PostHog on the US cloud, not EU (2026-12-05, founder)
+- **Decision:** `api_host` is `https://us.i.posthog.com` and `array.js` loads from
+  `us-assets.i.posthog.com`. This reverses the region in D-036 and the script host in D-037; every
+  other line of both stands (cookieless always, every automatic capture off, `before_send`, the
+  host gate). Wherever D-039 says `eu.i.posthog.com`, read `us.i.posthog.com`.
+- **Why:** The founder's PostHog project (792687) was created on the US cloud, a project cannot move
+  between regions, and the founder chose to keep it over a second signup. The cost is small for this
+  audience: about ten of 185 monthly visitors were in the EU in the October baseline (ES 6, DE 4),
+  cookieless mode stores no identifier in the browser, `identify` is never called and the seed is
+  stripped; what crosses to the US is the IP address in transit, under PostHog's standard clauses.
+- **Alternatives rejected:** a new account on `eu.posthog.com` (the orchestrator's recommendation:
+  two minutes now, no transfer question later; the founder preferred one account).
+- **Affects:** `index.html` (two hosts), `test/test_ui.mjs` TP-24, `test/test_analytics_live.mjs`,
+  ROADMAP 1.2 row, `CLAUDE.md`.
