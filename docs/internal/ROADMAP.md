@@ -13,9 +13,11 @@ weekday time (vault `ACTION_BOARD.md`).
 
 - **Now:** **1.2 live 2026-12-05** (`harbormaster-3wb2q5gxa`, commits `51302cb`..`251b2c9`, old host aliased,
   `verify_live` 10/10, TP-30 green; the live page carries the key and the US loader, D-041). Cookieless
-  tracking switched on in the PostHog project (792687) by the founder the same evening. **Not yet seen: a
-  first real event in PostHog's Activity page** (a normal browser on `harbormaster.fyi`; scripted browsers
-  are ignored by the library). With cookieless on, PostHog does not add country to events, so countries
+  tracking switched on in the PostHog project (792687) by the founder the same evening. **Confirmed end to end 2026-12-05 15:06 UTC:** four events sent
+  from the live page by a scripted browser (`page_open`, `board_new`, `players_set`, `theme_toggle`) are
+  stored in the project with a `cookieless_…` id, URL without hash, no country; they are test traffic.
+  Read events with a HogQL query: `POST https://us.posthog.com/api/projects/792687/query/`, bearer token
+  from `~/.config/harbormaster/posthog_personal_key` (founder's personal key, outside the repo). With cookieless on, PostHog does not add country to events, so countries
   still come from Vercel Analytics. Not pushed to origin. Next: 2.6 (Search Console read), then 2.5 (the
   post, D-040).
 - **Earlier:** **Step 1 running.** 1.5 posted 2026-10-29 as issue #20 (`Share board as image`, Koduo AI lane,
