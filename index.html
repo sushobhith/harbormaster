@@ -140,6 +140,7 @@
   .row-new{order:4}
   .row-sec{order:5}
   #copyFallback{order:6}
+  #tipLine{order:6}
   #options{order:7}   /* D-056: options above the turn order */
   #playerCards{order:8}
   .legend{order:9}
@@ -173,6 +174,13 @@
   /* D-057: the link, selectable, when the clipboard write fails */
   #copyFallback{margin:-.35rem 0 0;color:var(--muted);font-size:.78rem;line-height:1.45;text-align:center;
     overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+  /* D-055: one quiet link after a share action, and its own footer line; no box, no brand colour */
+  #tipLine{margin:-.2rem 0 0;text-align:center;font-size:.85rem;line-height:1.4}
+  #tipLine a,footer .tip a{color:var(--ink);font-weight:600;text-decoration:none;
+    display:inline-flex;align-items:center;gap:.4rem;padding:.3rem 0;min-height:32px}
+  #tipLine a span,footer .tip a span{text-decoration:underline;text-decoration-color:var(--accent);
+    text-decoration-thickness:1px;text-underline-offset:3px}
+  .cup{width:16px;height:16px;flex:none;color:var(--accent)}
   .chipbtn{border:1px solid var(--line);border-radius:99px;min-height:40px;padding:.35rem .85rem;
     font-weight:600}
   .chipbtn[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
@@ -270,8 +278,11 @@
   footer .fold p{max-width:70ch}
   footer a{color:var(--accent)}
   footer .links{margin:.9rem 0 0}
+  footer .tip+.links{margin-top:.45rem}
   footer .links .sep{margin:0 .2rem;color:var(--muted)}
   footer .links .nw{display:inline-block}
+  footer .tip{margin:1rem 0 0}
+  footer .tip a{font-weight:500;color:var(--muted)}
 
   /* desktop (D-022): board left, everything else right */
   @media (min-width:900px){
@@ -296,7 +307,7 @@
       --p1:#c8432f; --p2:#2f62b0; --p3:#ffffff; --p4:#e08a2c; --p5:#3f8a4a; --p6:#8a5a3b;
     }
     *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-    .toolbar,#theme,#methodCard,footer,footer .fold,#copyFallback{display:none!important}
+    .toolbar,#theme,#methodCard,footer,footer .fold,#copyFallback,#tipLine{display:none!important}
     /* D-056: every player row (and the fairness detail) printed open; beforeprint opens the rows too */
     .player::details-content,#fairCard details::details-content{content-visibility:visible;display:contents}
     .chev{display:none}
@@ -416,6 +427,7 @@ sees the identical setup, settlements included.</p>
 <p><b>Is it free?</b> Free, no signup, open source. One HTML file, runs entirely in your browser.</p>
 <p><b>Any tracking?</b> No cookies, no accounts, no ads. Just anonymous counts so I know what gets used.</p>
 </details>
+<p class="tip"><a id="tipLinkFoot" href="https://buymeacoffee.com/harbormaster" target="_blank" rel="noopener"><svg class="cup" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 7h10.5v6.5a4.5 4.5 0 0 1-4.5 4.5h-1.5a4.5 4.5 0 0 1-4.5-4.5z"/><path d="M16 9.5h1.3a2.6 2.6 0 0 1 0 5.2H16"/><path d="M4 21h14"/></svg><span>Buy me a coffee</span></a></p>
 <p class="links"><a href="https://github.com/sushobhith/harbormaster" target="_blank" rel="noopener">GitHub</a><span class="sep" aria-hidden="true"> · </span><span class="nw">What's missing? <a id="feedback" href="https://docs.google.com/forms/d/e/1FAIpQLSf1b5SXkBGBQyA-Sbbn0dAIbBtIDJbfA1qyxTvQyVbnrkttrA/viewform" target="_blank" rel="noopener">Tell me.</a></span></p></footer>
   </div>
   <div class="colR">
@@ -440,6 +452,7 @@ sees the identical setup, settlements included.</p>
       <button class="btn" id="print"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8.5V3.5h10v5"/><path d="M7 17H5.5a2 2 0 0 1-2-2v-4.5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2H17"/><path d="M7 13.5h10v7H7z"/></svg><span class="tl">Print</span></button>
     </div>
     <p id="copyFallback" hidden></p>
+    <p id="tipLine" hidden><a id="tipLink" href="https://buymeacoffee.com/harbormaster" target="_blank" rel="noopener"><svg class="cup" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 7h10.5v6.5a4.5 4.5 0 0 1-4.5 4.5h-1.5a4.5 4.5 0 0 1-4.5-4.5z"/><path d="M16 9.5h1.3a2.6 2.6 0 0 1 0 5.2H16"/><path d="M4 21h14"/></svg><span>Buy me a coffee</span></a></p>
     <div class="toolbar" id="options">
       <span class="lbl">Options</span>
       <div class="seg" id="mode" role="group" aria-label="Setup mode">
@@ -1215,7 +1228,8 @@ function generate(fullBoard,historyMode="replace",savedPlacement=null){
   }
   const {setup,geom,resArr,num,ports,portMap}=state.board;
   const fair=state.mode!=="board";
-  if(fullBoard)document.getElementById("copyFallback").hidden=true; // D-057: a new board hides the old link
+  if(fullBoard){document.getElementById("copyFallback").hidden=true; // D-057: a new board hides the old link
+    document.getElementById("tipLine").hidden=true;}                  // D-055: and the tip line
   document.body.dataset.map=state.map;
   document.body.dataset.mode=state.mode;
   document.getElementById("reroll").style.display=fair?"":"none";
@@ -1284,8 +1298,16 @@ document.getElementById("allRes").onclick=e=>{
   generate(false); // same board, re-deal so everyone lands all five resources
   track("option_toggle",{option:"all_res",on:state.allRes});
 };
-document.getElementById("print").onclick=()=>{track("print");window.print()};
-async function saveImage(){
+/* D-055: the tip line, shown once per page load after a successful share action */
+let tipShown=false,printClicked=false;
+function showTip(){if(tipShown)return;tipShown=true;document.getElementById("tipLine").hidden=false;}
+document.getElementById("print").onclick=()=>{track("print");printClicked=true;window.print()};
+window.addEventListener("afterprint",()=>{if(printClicked){printClicked=false;showTip();}});
+// D-055/D-059: the browser opens the tab; the handler only counts it
+document.getElementById("tipLink").onclick=()=>{track("tip_click",{place:"action"})};
+document.getElementById("tipLinkFoot").onclick=()=>{track("tip_click",{place:"footer"})};
+async function saveImage(){ // resolves true when the image was shared or the download started
+  let ok=false;
   const btn=document.getElementById("saveImg");
   const tl=btn.querySelector(".tl");
   tl.textContent="Saving\u2026";
@@ -1451,7 +1473,7 @@ async function saveImage(){
     const fname=`harbormaster-${state.seed}-${state.players}p${state.map==="sea"?"-sea":""}.png`;
     const file=new File([pngBlob],fname,{type:"image/png"});
     if(navigator.canShare&&navigator.canShare({files:[file]})){
-      await navigator.share({files:[file],title:"Harbormaster board"});
+      await navigator.share({files:[file],title:"Harbormaster board"}); // a cancelled sheet rejects: no tip
     }else{
       const a=document.createElement("a");
       a.href=URL.createObjectURL(pngBlob);
@@ -1460,12 +1482,14 @@ async function saveImage(){
       a.click();
       setTimeout(()=>{URL.revokeObjectURL(a.href);document.body.removeChild(a);},2000);
     }
+    ok=true;
   }catch(e){
-    console.error("saveImage error",e);
+    if(!(e&&e.name==="AbortError"))console.error("saveImage error",e); // AbortError = the share sheet was cancelled
   }
   tl.textContent=TL.saveImg;
+  return ok;
 }
-document.getElementById("saveImg").onclick=()=>{track("save_image");saveImage()};
+document.getElementById("saveImg").onclick=()=>{track("save_image");saveImage().then(ok=>{if(ok)showTip()})};
 document.getElementById("feedback").onclick=()=>{track("feedback_click")}; // D-045: the browser opens the form tab
 document.getElementById("mode").addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
@@ -1481,7 +1505,7 @@ document.getElementById("copy").onclick=async e=>{
   const link=location.href.split(/[?#]/)[0]+`#s=${state.seed}&p=${state.players}${mp}`;
   const tl=e.currentTarget.querySelector(".tl"); // the click can land on the icon or the label
   const fb=document.getElementById("copyFallback");
-  try{await navigator.clipboard.writeText(link);tl.textContent="Copied ✓";fb.hidden=true;
+  try{await navigator.clipboard.writeText(link);tl.textContent="Copied ✓";fb.hidden=true;showTip();
     setTimeout(()=>tl.textContent=TL.copy,2500);}
   catch(_){fb.textContent=link;fb.hidden=false;} // D-057: the label stays as it is
 };
@@ -1578,7 +1602,7 @@ function loadAnalytics(){
       capture_dead_clicks:false,rageclick:false,capture_exceptions:false,capture_heatmaps:false,
       capture_performance:false,disable_external_dependency_loading:true,
       before_send:e=>{
-        // only our fourteen events (D-038, D-045, D-054) leave the page: drop the library's own $-events ($set etc.)
+        // only our fifteen events (D-038, D-045, D-054, D-055) leave the page: drop the library's own $-events ($set etc.)
         if(e&&typeof e.event==="string"&&e.event[0]==="$")return null;
         // the hash carries the seed: never send it
         for(const k of ["properties","$set","$set_once"]){const o=e&&e[k];
