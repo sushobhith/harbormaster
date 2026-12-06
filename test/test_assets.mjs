@@ -1,7 +1,11 @@
-// Step 3a asset checks (D-025, D-027, D-028): TP-39 self-hosted fonts, TP-40 link preview image.
+// Step 3a asset checks (D-025, D-027, D-028): TP-39 self-hosted fonts, TP-40 link preview image; TP-53 read_analytics.sh guards.
 // Usage: node test/test_assets.mjs "$PWD"
 import { chromium } from 'playwright';
-import { readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
+import { readFileSync, existsSync, statSync, readdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { PNG } from 'pngjs';
 const dir = process.argv[2];
 const browser = await chromium.launch();
@@ -134,6 +138,92 @@ const FAMILIES = ['Manrope', 'Instrument Serif'];
       check(a >= page, `TP-46 docs/assets/${name} mtime ${new Date(a * 1000).toISOString()} >= index.html mtime ${new Date(page * 1000).toISOString()} (re-run scripts/render-og.mjs and scripts/make-demo-gif.mjs if not)`);
     }
   }
+}
+
+// TP-53 (D-046): scripts/read_analytics.sh validates dates before anything else, never leaks the key, and
+// sends HogQL bodies. No network: the endpoint is a closed local port or a server started here.
+{
+  const script = `${dir}/scripts/read_analytics.sh`;
+  const SENT = 'SENTINEL_KEY_9f3a';
+  const CLOSED = 'http://127.0.0.1:9/';
+  const tmp = mkdtempSync(join(tmpdir(), 'hm-tp53-'));
+  const keyFile = join(tmp, 'key');
+  writeFileSync(keyFile, `  ${SENT}\n`);
+  const env = extra => ({ ...process.env, HM_POSTHOG_KEY_FILE: keyFile, HM_POSTHOG_URL: CLOSED, ...extra });
+  const run = (args, extra = {}) => spawnSync(script, args, { env: env(extra), encoding: 'utf8', timeout: 30000 });
+  const runAsync = (args, extra = {}) => new Promise(resolve => {
+    const p = spawn(script, args, { env: env(extra) });
+    let stdout = '', stderr = '';
+    p.stdout.on('data', d => { stdout += d; });
+    p.stderr.on('data', d => { stderr += d; });
+    p.on('error', e => resolve({ status: null, stdout, stderr: `${stderr}spawn error: ${e.code}` }));
+    p.on('close', status => resolve({ status, stdout, stderr }));
+  });
+  const text = readFileSync(script, 'utf8');
+  check(!/set\s+-x/.test(text) && !/set\s+-[a-z]*x/.test(text), 'TP-53 script has no set -x');
+  const prefix = ['phx', '_'].join(''); // built, so this file never holds the literal either
+  check(!text.includes(prefix), `TP-53 script does not contain the personal-key prefix ${prefix}`);
+  check((statSync(script).mode & 0o111) !== 0, 'TP-53 script is executable');
+  const leak = r => `${r.stdout}${r.stderr}`.includes(SENT);
+
+  // A server that counts requests; bad dates must exit 2 before any request (the closed port would fail anyway).
+  let hits = 0;
+  const guard = createServer((q, s) => { hits++; s.end('{}'); });
+  await new Promise(r => guard.listen(0, '127.0.0.1', r));
+  const guardUrl = `http://127.0.0.1:${guard.address().port}/`;
+  for (const bad of ['2026-13', "2026-12-01'; drop"]) {
+    const r = await runAsync([bad], { HM_POSTHOG_URL: guardUrl });
+    check(r.status === 2, `TP-53 bad date ${JSON.stringify(bad)} exits 2 (${r.status}; ${r.stderr.trim().slice(0, 100)})`);
+    const r2 = await runAsync(['2026-12-01', bad], { HM_POSTHOG_URL: guardUrl });
+    check(r2.status === 2, `TP-53 bad TO date ${JSON.stringify(bad)} exits 2 (${r2.status})`);
+  }
+  check(hits === 0, `TP-53 no request made for bad dates (${hits} requests)`);
+
+  const r3 = run(['2026-12-01', '2026-12-02', '2026-12-03']);
+  check(r3.status === 2, `TP-53 three args exit 2 (${r3.status})`);
+
+  const missing = join(tmp, 'no-such-key');
+  const r4 = await runAsync(['2026-12-01'], { HM_POSTHOG_KEY_FILE: missing, HM_POSTHOG_URL: guardUrl });
+  check(r4.status === 1 && r4.stderr.includes(missing), `TP-53 missing key file exits 1 and stderr names it (${r4.status}; ${r4.stderr.trim()})`);
+  check(hits === 0, `TP-53 no request made without a key file (${hits} requests)`);
+  guard.close();
+
+  const r5 = run(['2026-12-01', '2026-12-02']);
+  check(r5.status !== 0 && r5.status !== null, `TP-53 closed port exits non-zero (${r5.status})`);
+  check(!leak(r5), 'TP-53 closed port: sentinel key not in stdout or stderr');
+
+  // Local server: mode 401 echoes the key back; mode 200 answers every query with one row.
+  let mode = 401;
+  const seen = [];
+  const srv = createServer((q, s) => {
+    let b = '';
+    q.on('data', d => { b += d; });
+    q.on('end', () => {
+      seen.push({ auth: q.headers.authorization, body: b });
+      s.setHeader('Content-Type', 'application/json');
+      if (mode === 401) { s.statusCode = 401; s.end(JSON.stringify({ detail: `Invalid key ${SENT} (${SENT})` })); }
+      else s.end(JSON.stringify({ columns: ['event', 'count()'], results: [['page_open', 3]] }));
+    });
+  });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${srv.address().port}/`;
+
+  const r6 = await runAsync(['2026-12-01', '2026-12-02'], { HM_POSTHOG_URL: url });
+  check(r6.status === 1, `TP-53 401 exits 1 (${r6.status})`);
+  check(r6.stderr.includes('[key]') && !leak(r6), `TP-53 401: stderr masks the echoed key as [key] and output has no sentinel (${r6.stderr.trim().slice(0, 160)})`);
+  check(seen.length >= 1 && seen[0].auth === `Bearer ${SENT}`, `TP-53 server saw "Bearer <sentinel>" (${seen.length ? (seen[0].auth === `Bearer ${SENT}` ? 'yes' : 'other value') : 'no request'})`);
+  let body = null;
+  try { body = JSON.parse(seen[0]?.body ?? ''); } catch {}
+  check(body?.query?.kind === 'HogQLQuery' && /^select\b/i.test(body?.query?.query ?? ''), `TP-53 request body is {"query":{"kind":"HogQLQuery","query":"select ..."}} (${(seen[0]?.body ?? '').slice(0, 80)})`);
+
+  mode = 200; seen.length = 0;
+  const r7 = await runAsync(['2026-12-01', '2026-12-02'], { HM_POSTHOG_URL: url });
+  check(r7.status === 0, `TP-53 200 exits 0 (${r7.status}; ${r7.stderr.trim().slice(0, 100)})`);
+  check(r7.stdout.includes('page_open') && /\b3\b/.test(r7.stdout), 'TP-53 200: stdout shows page_open and 3');
+  check(seen.length === 4, `TP-53 200: four requests (${seen.length})`);
+  check(!leak(r7), 'TP-53 200: sentinel key not in stdout or stderr');
+  srv.close();
+  rmSync(tmp, { recursive: true, force: true });
 }
 
 await browser.close();
