@@ -103,8 +103,8 @@ One `<script>` IIFE, sections in order:
      text; the `#copy` label stays. Hidden by the next `generate(true)` and the next successful copy,
      and in print.
    - Legend: three `.lrow` rows (`.lbl` column + `.items`); terrain items are the resource names only
-     (D-058). Footer: the FAQ fold, then `p.links`, exactly `GitHub · What's missing? Tell me.`
-     (D-058; `GitHub` is the repo link). The physical-setup paragraphs and the Re-draw sentence are the last
+     (D-058). Footer: the FAQ fold, then `p.tip` (the tip link, D-059), then `p.links`, exactly
+     `GitHub · What's missing? Tell me.` (D-058; `GitHub` is the repo link). The physical-setup paragraphs and the Re-draw sentence are the last
      `<li>`s of the cheat sheet's first list.
    **Two modes** (`state.mode`, toggle in toolbar, `&m=board` in hash): `fair` (default,
    pre-assigns settlements/roads/turn order) and `board` (balanced board + ports only, players
@@ -197,7 +197,7 @@ their call.
 node test/test_golden.mjs "$PWD"             # classic outputs byte-identical to the frozen baseline
 node test/test_balance.mjs "$PWD" 100        # from repo root; needs playwright importable
 node test/test_page.mjs "$PWD"               # render/theme/constraint smoke test
-node test/test_ui.mjs "$PWD"                 # toolbar, hash, copy link, history, Today's board TP-41..44, analytics TP-23..25, tagged links / FAQ / feedback TP-49..52, tidy pass TP-54..58, 60, 61 (407 assertions)
+node test/test_ui.mjs "$PWD"                 # toolbar, hash, copy link, history, Today's board TP-41..44, analytics TP-23..25, tagged links / FAQ / feedback TP-49..52, tidy pass TP-54..58, 60, 61, tip link TP-27/59 (472 assertions)
 node test/test_tide.mjs "$PWD"               # TP-35..38 theme, ids, 390px layout, contrast; TP-47 tile hue/ΔE; TP-54/56/60 tiles, legend, hairlines at 390 and 320px
 node test/test_assets.mjs "$PWD"             # TP-39/40 fonts + og; TP-45 CI runs every suite; TP-46 previews current
 ```
@@ -257,8 +257,9 @@ with a key **and** on `harbormaster.fyi` (or with the test override `window.__hm
 `file://`, localhost, preview hosts and CI send nothing. No stub snippet: our loader appends
 `us-assets.i.posthog.com/static/array.js` after the first `generate()` and must never define
 `window.posthog` itself. `track()` is called from click handlers and once at startup (`page_open`),
-**never from `generate()`**, so `__hm.run` and the generation suites emit nothing. The fourteen events and
-their props are the table in D-038 plus `feedback_click` (D-045) and `section_seen` (D-054); a new control
+**never from `generate()`**, so `__hm.run` and the generation suites emit nothing. The fifteen events and
+their props are the table in D-038 plus `feedback_click` (D-045), `section_seen` (D-054) and `tip_click`
+(D-055, `place: "action" | "footer"`); a new control
 gets one `track()` call and one test. `section_seen` comes from one `IntersectionObserver` (threshold
 0.25) created after the first `generate()` only when analytics is on; it watches `#playerCards`
 (`cards`), `#options` and `footer` and sends each once per page load (a section in view at load
@@ -287,6 +288,24 @@ Read-only HogQL; the key comes from `~/.config/harbormaster/posthog_personal_key
   the rest of the footer.
 - **"Any tracking?"** is the sixth FAQ entry and the sixth FAQPage JSON-LD item (D-044); TP-51 keeps
   the two word for word.
+
+## Tip link (Step 1.4, D-055/D-059)
+
+- **Two links, both `Buy me a coffee`** with a 16px outline cup (`svg.cup[aria-hidden]`) before the text,
+  `href="https://buymeacoffee.com/harbormaster"`, `target="_blank"`, `rel="noopener"`. Their click
+  handlers only call `track("tip_click",{place})`, no `preventDefault`; they work with analytics off.
+  No widget, no platform script, no header icon (D-059).
+- **`#tipLink`** sits in `<p id="tipLine" hidden>` under the action tiles, above `#options` (phone
+  `order:6`, shared slot with `#copyFallback`, which comes first in the DOM). `showTip()` unhides it the
+  first time one of these succeeds: Copy link (`clipboard.writeText` resolved, never with the fallback),
+  Save image (`saveImage()` resolves `true` when the share resolved or the download started; a
+  cancelled sheet or an export error resolves `false`), Print (`afterprint` after a `#print` click).
+  Once per page load (`tipShown`); any `generate(true)` hides it again, Re-draw and toggles keep it.
+  Print CSS hides it; the saved image never contains it (`saveImage()` builds from `#board`).
+- **`#tipLinkFoot`** is its own line, `<p class="tip">`, between the FAQ fold and `p.links` (TP-57).
+- Tests: TP-27 (both links, both themes, print), TP-59 (when it shows; clicks; export), TP-23
+  (`tip_click` in the per-click table), TP-38 (contrast), and `test_tide`'s layout half (390/320, no
+  scroll, centred). `scripts/verify_live.sh` checks the live page carries `#tipLinkFoot` and the URL.
 
 ## Backlog / ideas the user may ask for
 
