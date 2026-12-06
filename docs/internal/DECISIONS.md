@@ -1065,3 +1065,18 @@ reversal is a new entry that names the old one. Founder calls are marked.
 - **Why:** D-005; the founder picked the icon versions from the shots. `tip_click` keeps
   `place: "action" | "footer"`.
 - **Affects:** `index.html`; TP-27, TP-57 (footer now `details.fold`, `p.tip`, `p.links`), TP-59.
+
+## D-060 — A third tip link in the header, a cup with a $ (reverses D-059 item 5) (2026-12-06, founder)
+- **Decision:** Founder's call after using the live page: the after-action line is hidden until a share
+  action, so the tip link is not visible on arrival. Add `<a id="tipLinkTop">` in the header,
+  immediately left of `#theme`: a 44px round outline link, same border and size as `#theme`, holding an
+  inline outline cup with a `$` where the steam would be (`svg[aria-hidden]`, `stroke="currentColor"`).
+  `aria-label` and `title` are `Buy me a coffee` (the approved string, D-059). Same `href`, `target`,
+  `rel` as the other two; its click only calls `track("tip_click",{place:"top"})`. Hidden in print;
+  absent from the saved image. The after-action line and the footer line stay as they are.
+- **Why:** The `$` answers the objection that an unlabelled cup reads as a setting. Three placements
+  with a `place` prop let the numbers say which one earns its space after the posts.
+- **Alternatives rejected:** making the after-action line permanent (reverses D-055's ask-after-value);
+  a text label in the header (no room at 390px beside the wordmark).
+- **Affects:** `index.html` header; `tip_click.place` gains `top`; TP-27 and TP-59 (third id), TP-37
+  (header fits at 390 and 320); `CLAUDE.md`.
