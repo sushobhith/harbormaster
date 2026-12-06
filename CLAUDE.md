@@ -79,6 +79,32 @@ One `<script>` IIFE, sections in order:
    since pre-assignment removes the snake draft).
 8. **Render/panel** — SVG board + per-player cards. `renderPanel` shows pips, port bonus,
    per-settlement hex chips, road targets, coverage, turn.
+   **Tidy pass (Step 3c, 2026-12-06, D-050..D-057):**
+   - `.row-sec` is one row of icon tiles (`grid-auto-flow:column`, equal columns; Board only's hidden
+     `#reroll` takes no column, so 5 / 4 tiles). Each tile is `svg[aria-hidden]` + `<span class="tl">`
+     with no whitespace between, so the button's `textContent` is the label. Handlers that show feedback
+     write to `.tl` and restore from `TL` (read from the markup at startup), so each label string lives
+     in the markup only.
+   - `#fairCard` is a `<details>` built by `fairNote()`: the `.fl` headline is the `<summary>` (chevron
+     `CHEV`), the `<small>` detail is the body, closed by default; an opened note stays open across
+     re-renders (read before `innerHTML` is replaced). Read its strings from `textContent`, not
+     `innerText` (a closed `<details>` hides its body from `innerText`).
+   - Player rows are `<details class="card player" data-pi>`: summary = `.head` (turn numeral `.turn`,
+     swatch, name, `.pips`, chevron) + `.bar`; body = `.spots` + `.covers`. Closed below 900px, open at
+     900px+ (`wideMQ` at render); a visitor's open/close per player index is kept in `playerOpen` for
+     the page load. `beforeprint` opens every row and `afterprint` puts each back (`printOpening`
+     keeps that out of `playerOpen`); print CSS `.player::details-content` is the fallback. Board
+     only's `.boardnote` is a plain block.
+   - Phone order (`order:` in the main CSS): map/players, board, fairness note, New board, tiles,
+     `#copyFallback`, `#options`, `#playerCards`, legend, cheat sheet, footer (D-056). Desktop keeps
+     D-022's two columns. One hairline between blocks: `#options` has the top rule, the first
+     `.player` the next one.
+   - `#copyFallback` (D-057): when `clipboard.writeText` fails the link appears there as selectable
+     text; the `#copy` label stays. Hidden by the next `generate(true)` and the next successful copy,
+     and in print.
+   - Legend: three `.lrow` rows (`.lbl` column + `.items`). Footer: the FAQ fold, then `p.links`
+     (GitHub link · `#feedback`). The physical-setup paragraphs and the Re-draw sentence are the last
+     `<li>`s of the cheat sheet's first list.
    **Two modes** (`state.mode`, toggle in toolbar, `&m=board` in hash): `fair` (default,
    pre-assigns settlements/roads/turn order) and `board` (balanced board + ports only, players
    draft their own — `render(...,null)` skips settlements/roads, `renderBoardPanel()` replaces
@@ -170,8 +196,8 @@ their call.
 node test/test_golden.mjs "$PWD"             # classic outputs byte-identical to the frozen baseline
 node test/test_balance.mjs "$PWD" 100        # from repo root; needs playwright importable
 node test/test_page.mjs "$PWD"               # render/theme/constraint smoke test
-node test/test_ui.mjs "$PWD"                 # toolbar, hash, copy link, history, Today's board TP-41..44, analytics TP-23..25, tagged links / FAQ / feedback TP-49..52 (343 assertions)
-node test/test_tide.mjs "$PWD"               # TP-35..38 theme, ids, 390px layout, contrast; TP-47 tile hue/ΔE
+node test/test_ui.mjs "$PWD"                 # toolbar, hash, copy link, history, Today's board TP-41..44, analytics TP-23..25, tagged links / FAQ / feedback TP-49..52, tidy pass TP-54..58, 60, 61 (405 assertions)
+node test/test_tide.mjs "$PWD"               # TP-35..38 theme, ids, 390px layout, contrast; TP-47 tile hue/ΔE; TP-54/56/60 tiles, legend, hairlines at 390 and 320px
 node test/test_assets.mjs "$PWD"             # TP-39/40 fonts + og; TP-45 CI runs every suite; TP-46 previews current
 ```
 
@@ -230,8 +256,13 @@ with a key **and** on `harbormaster.fyi` (or with the test override `window.__hm
 `file://`, localhost, preview hosts and CI send nothing. No stub snippet: our loader appends
 `us-assets.i.posthog.com/static/array.js` after the first `generate()` and must never define
 `window.posthog` itself. `track()` is called from click handlers and once at startup (`page_open`),
-**never from `generate()`**, so `__hm.run` and the generation suites emit nothing. The thirteen events and
-their props are the table in D-038 plus `feedback_click` (D-045); a new control gets one `track()` call and one test.
+**never from `generate()`**, so `__hm.run` and the generation suites emit nothing. The fourteen events and
+their props are the table in D-038 plus `feedback_click` (D-045) and `section_seen` (D-054); a new control
+gets one `track()` call and one test. `section_seen` comes from one `IntersectionObserver` (threshold
+0.25) created after the first `generate()` only when analytics is on; it watches `#playerCards`
+(`cards`), `#options` and `footer` and sends each once per page load (a section in view at load
+fires at load). `test_ui`'s `phEvents` leaves `section_seen` out of the per-click counts; TP-58 reads
+it with `phAll`.
 `before_send` drops the library's own `$`-events and strips the hash (the seed) from URLs. Cookieless
 mode must also be on in the PostHog project settings or events are dropped. `test_ui` §13 covers
 TP-23..25 with a stubbed `array.js`; `node test/test_analytics_live.mjs "$PWD"` (TP-48, by hand, needs
@@ -250,8 +281,9 @@ Read-only HogQL; the key comes from `~/.config/harbormaster/posthog_personal_key
   the canonical tag stays the bare URL.
 - **Copy link drops the query string** (D-042): built from `location.href.split(/[?#]/)[0]`, not
   `origin + pathname` (origin is `null` on `file://`). The address bar keeps the tag.
-- **Feedback link** (`#feedback`, D-044/D-045): footer, after the GitHub sentence, opens the founder's
-  Google Form in a new tab and sends `feedback_click`. Hidden in print with the rest of the footer.
+- **Feedback link** (`#feedback`, D-044/D-045): footer link line (`p.links`, after the GitHub link,
+  D-053), opens the founder's Google Form in a new tab and sends `feedback_click`. Hidden in print with
+  the rest of the footer.
 - **"Any tracking?"** is the sixth FAQ entry and the sixth FAQPage JSON-LD item (D-044); TP-51 keeps
   the two word for word.
 
@@ -265,18 +297,17 @@ Read-only HogQL; the key comes from `~/.config/harbormaster/posthog_personal_key
 ## Toolbar extras (2026-07-09)
 
 - **Today's board** (`#today`, added 2026-10-28, D-031/D-034): secondary row, between `#reroll` and
-  `#copy`; the row is a 2-column grid (`body[data-mode]` is set in `generate()`).
+  `#copy`; the row is one row of icon tiles since Step 3c (D-050; see Render/panel).
   Copy strings (button, cheat-sheet bullet, FAQ + JSON-LD) are D-034.
 - **Save image** (`#saveImg`, added 2026-10-29, ROADMAP Step 1.5, Koduo issue #20 / PR #21): secondary
-  row between `#copy` and `#print`; five buttons in fair mode, so `#print` spans the last row alone
-  (`body[data-mode="fair"]` only; Board only hides `#reroll` and stays 2×2). `saveImage()` clones the
+  tile between `#copy` and `#print` (five tiles in fair mode, four in Board only). `saveImage()` clones the
   `#board` SVG, resolves every `var(--x)` from computed style, sets `font-family` on the clone root and
   inlines `fonts/manrope-latin.woff2` as a data-URI `@font-face` (fetched at export time, system-ui if
   that fails), draws the classic sea ring as a polygon (same hexagon as the `.boardwrap` clip-path),
   appends a player strip in turn order (`pairEff`, same start value as the cards) in fair mode and a
   footer line with the canonical share link, rasterises at 2× and hands the PNG to `navigator.share`
   when files are shareable, else downloads `harbormaster-<seed>-<players>p[-sea].png`. Reads state
-  only (TP-29); `test_ui` covers order, grid, PNG size, theme pixel, file name (TP-28).
+  only (TP-29); `test_ui` covers order, one row, PNG size, theme pixel, file name (TP-28).
 
 - **No port starts** (`#noPorts`, hash `&np=1`, fair mode only): filters port vertices out of
   settlement candidates in `drawSettlements` (6th arg). Falls back to allowing ports if a
