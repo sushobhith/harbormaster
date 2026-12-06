@@ -283,10 +283,12 @@ for (const w of [390, 320]) {
       const a = document.getElementById('tipLink').getBoundingClientRect(), t = document.querySelector('.row-sec').getBoundingClientRect(),
         o = document.getElementById('options').getBoundingClientRect();
       return { shown: !document.getElementById('tipLine').hidden, sw: document.documentElement.scrollWidth,
+        h: a.height, fh: document.getElementById('tipLinkFoot').getBoundingClientRect().height,
         between: a.top >= t.bottom && a.bottom <= o.top, centre: Math.abs((a.left + a.right) / 2 - innerWidth / 2) };
     });
     check(r.shown && r.sw <= w, `TP-59 ${w}px ${scheme}: tip line shown, no horizontal scroll (scrollWidth ${r.sw})`);
     check(r.between, `TP-59 ${w}px ${scheme}: tip link sits between the tiles and #options`);
+    check(r.h >= 44 && r.fh >= 44, `TP-59 ${w}px ${scheme}: both tip links are at least 44px tall to tap (${r.h.toFixed(0)}, ${r.fh.toFixed(0)})`);
     check(r.centre <= 2, `TP-59 ${w}px ${scheme}: icon + text centred as one unit (off by ${r.centre.toFixed(1)}px)`);
     await ctx.close();
   }
