@@ -18,7 +18,7 @@ weekday time (vault `ACTION_BOARD.md`).
   load, gone on the next new board (D-055, D-059); the same link on its own footer line; both to
   `https://buymeacoffee.com/harbormaster` in a new tab; fifteenth event `tip_click` with `place`
   `action` / `footer` (by-hand live run 33/33, `tip_click` in the batch). No header icon (D-059).
-  `npm test` green (golden identical, ui 472/472). What the founder does next: rewrite the two drafts in
+  `npm test` green (golden identical, ui 472/472). Follow-up the same evening (`harbormaster-32ufl98w5`, verify_live 11/11): both tip links are 44px tall to tap (they were 32px; `test_tide` guards it). A phone-emulation pass against the live site (iPhone 14 on WebKit, Pixel 7 on Chromium; ingest and buymeacoffee.com aborted) passed 29 of 30: tiles in one row, tip line after Save image, Copy link and print, both links open a new tab and send `tip_click`; the one miss is a download check that does not apply on WebKit, where Save image takes the share path (called with the PNG, resolved). Not yet done on a real phone: the iOS share sheet itself. What the founder does next: rewrite the two drafts in
   their own words (vault `writing/2026-12-05-harbormaster-rcatan-bgg-posts.md`) and post with the tagged
   links `?utm_source=reddit` / `?utm_source=bgg`; read the numbers with `scripts/read_analytics.sh`.
 - **Earlier (2026-12-06, afternoon):** **Step 3c, the
