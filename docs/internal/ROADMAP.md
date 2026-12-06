@@ -11,8 +11,13 @@ weekday time (vault `ACTION_BOARD.md`).
 
 <!-- Now = the single current focus. Per-step detail lives in that step's Status line, never here. -->
 
-- **Now:** **2.5 page work built 2026-12-05 late evening, not yet committed or deployed (waits on the
-  founder's word).** D-042..D-047 written first. Copy link no longer carries the query string (D-042);
+- **Now:** **2.5 page work live 2026-12-06** (commits `bdb8935`..`eca8689`, deploy `harbormaster-2fbs79xrx`,
+  old host aliased, `verify_live` 10/10, TP-30 green, live page carries `#feedback` and "Any tracking?";
+  not yet pushed to origin). **2.6 read 2026-12-06, and it explains the US drop:** see the Search Console
+  block below. BGG rules read: self-promotion is allowed only as a single thread in the Press Releases
+  forum, and AI-written text must be a small, labelled part of a post, so the founder rewrites the draft
+  in their own words. r/Catan rules still unread (Reddit is blocked for the session's tools). Built
+  2026-12-05 late evening: D-042..D-047 written first. Copy link no longer carries the query string (D-042);
   tagged links `https://harbormaster.fyi/?utm_source=reddit` and `?utm_source=bgg` need no code, the real
   library puts `utm_source` on `page_open` (D-043, TP-50 live 27/27); sixth FAQ entry "Any tracking?"
   with its JSON-LD pair (D-044); feedback link `#feedback` to the founder's Google Form with a thirteenth
@@ -47,6 +52,20 @@ weekday time (vault `ACTION_BOARD.md`).
   aliased, `verify_live` 10/10, live page serves `#saveImg`, sitemap lastmod 2026-10-29). iOS Safari share-sheet untested. **1.5 is the first Step 1 task complete.** 1.1 to 1.4 not yet posted. Still open from Step 2: pay @bbyy21's $25 credit and the Reddit reply.
 - **Next:** Step 1 (five parallel Koduo tasks) and the remaining Step 2 founder ops run together.
   Step 4 gate reads the analytics against the 2026-10-26 baseline on **2026-12-25**.
+- **Search Console (2.6, read 2026-12-06 from the founder's browser; last 28 days against the previous 28):**
+  `harbormaster.fyi` (Domain property, padfootsush account): clicks 2 (was 0), impressions 94 (was 15),
+  CTR 2.1%, average position 8.4 (was 7.7). Every query is the brand: "harbormaster catan" 12
+  impressions, "harbor master catan" 10, "catan harbormaster" 6. US 39 impressions and 1 click, Canada
+  10, India 5. Pages: 1 indexed, 3 not indexed, all "Page with redirect" (expected: `www` and the old
+  hosts). `harbormaster.vercel.app` (URL-prefix property, sushobhith account): clicks 0 (was 9),
+  impressions 1 (was 198, of which US 107, Canada 19, UK 11), position was 9.2. Its queries in the
+  previous period were generic: "fair catan board generator" (2 clicks, 5 impressions), "fair catan
+  board", "most fair catan board", "catan fair board (generator)". **Reading:** both hosts together
+  fell from 213 impressions and 9 clicks to 95 and 2. The old host dropped out of Google after the
+  redirect, and the new host has so far inherited only the brand queries, not the "fair catan board"
+  ones. That is a search-ranking loss from the domain move, not fewer direct visits. Next: put both
+  properties under one account and file a Change of Address from the old host to the new one (founder,
+  steps given 2026-12-06), then read again at the gate.
 - **Traffic watch (founder's read of Vercel Analytics, 2026-12-05):** US visitors fell from 26 in the week
   of 24 Nov to 2 in 1 to 5 Dec. The tracking tag is still served (`/_vercel/insights/script.js` is in the
   live page, checked 2026-12-05), so this is not a measurement gap. Cause unknown; Step 2.6 (Search
@@ -134,8 +153,7 @@ Nothing here is code. Order is by what unblocks the most.
    US first) and Pages → indexing status of `/`. This is the one place that can say whether the US drop
    below is a search-ranking change or fewer direct visits; Vercel Analytics cannot. Founder reads it
    (padfootsush Google account); the numbers go in this file's Current State.
-   **Not read as of 2026-12-05 late evening:** asked during the 2.5 session; the session could not open the
-   property (wrong Google account in the browser). Open.
+   **Read 2026-12-06** (numbers in Current State). Read again at the gate.
 
 - **Status (2026-10-26):** **2.2 shipped.** `harbormaster.fyi` and `www` (308 to apex) added to the
   Vercel project, Porkbun DNS set to Vercel's recommended records (A `216.198.79.1` + `64.29.17.1`,
