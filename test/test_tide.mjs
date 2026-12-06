@@ -72,7 +72,7 @@ function themeChecks(s, want, label, screen = true) {
   await page.goto(url('#s=gamenite&p=4')); await ready(page);
   const r = await page.evaluate(() => {
     const ids = ['newBoard', 'reroll', 'noPorts', 'allRes', 'copy', 'print', 'map', 'players', 'mode',
-      'seedLabel', 'board', 'fairCard', 'playerCards', 'methodCard', 'theme', 'options'];
+      'seedLabel', 'board', 'fairCard', 'playerCards', 'methodCard', 'theme', 'options', 'tipLinkTop' /* D-060 */];
     const tag = id => document.getElementById(id)?.tagName.toLowerCase() ?? null;
     const texts = id => [...document.querySelectorAll(`#${id} button`)].map(b => b.textContent.trim()).join(',');
     const txt = id => document.getElementById(id)?.textContent.trim() ?? null;
@@ -290,6 +290,32 @@ for (const w of [390, 320]) {
     check(r.between, `TP-59 ${w}px ${scheme}: tip link sits between the tiles and #options`);
     check(r.h >= 44 && r.fh >= 44, `TP-59 ${w}px ${scheme}: both tip links are at least 44px tall to tap (${r.h.toFixed(0)}, ${r.fh.toFixed(0)})`);
     check(r.centre <= 2, `TP-59 ${w}px ${scheme}: icon + text centred as one unit (off by ${r.centre.toFixed(1)}px)`);
+    await ctx.close();
+  }
+}
+
+// ---------- TP-37 / D-060: the header fits with two round controls at 390 and 320 ----------
+for (const w of [390, 320]) {
+  for (const scheme of ['light', 'dark']) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: 844 }, colorScheme: scheme });
+    const page = await ctx.newPage();
+    await page.goto(url('#s=gamenite&p=4')); await ready(page);
+    await page.evaluate(() => document.fonts.ready);
+    const r = await page.evaluate(() => {
+      const box = s => document.querySelector(s).getBoundingClientRect();
+      const lines = s => { const e = document.querySelector(s); return Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)); };
+      const h = box('header'), top = box('#tipLinkTop'), th = box('#theme'), br = box('header .brand');
+      return { sw: document.documentElement.scrollWidth, hRight: h.right, h1: lines('header h1'), tag: lines('header p'),
+        top: [top.width, top.height], theme: [th.width, th.height], gap: th.left - top.right, brandRight: br.right, topLeft: top.left,
+        order: [...document.querySelector('header').children].map(e => e.id || e.className) };
+    });
+    const tag = `${w}px ${scheme}`;
+    check(r.sw <= w && r.hRight <= w, `TP-37 ${tag}: header has no horizontal overflow (scrollWidth ${r.sw})`);
+    check(r.h1 === 1 && r.tag === 1, `TP-37 ${tag}: wordmark and tagline each on one line (${r.h1}, ${r.tag})`);
+    check(r.top[0] >= 44 && r.top[1] >= 44 && r.theme[0] >= 44 && r.theme[1] >= 44, `TP-37 ${tag}: #tipLinkTop and #theme both >= 44x44 (${r.top}, ${r.theme})`);
+    check(r.gap >= 8, `TP-37 ${tag}: at least 8px between #tipLinkTop and #theme (${r.gap.toFixed(1)}px)`);
+    check(r.topLeft >= r.brandRight, `TP-37 ${tag}: #tipLinkTop does not overlap the wordmark`);
+    check(JSON.stringify(r.order) === '["brand","tipLinkTop","theme"]', `TP-37 ${tag}: header order brand, #tipLinkTop, #theme (${r.order})`);
     await ctx.close();
   }
 }

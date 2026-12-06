@@ -747,10 +747,11 @@ const phOpen = async (p, hash) => {
   a.c.on('page', pg => tabs.push(pg));
   await step('#tipLink', () => p.click('#tipLink'), { n: 'tip_click', p: st(6, 'fair', 'sea', { place: 'action' }) });
   await step('#tipLinkFoot', () => p.click('#tipLinkFoot'), { n: 'tip_click', p: st(6, 'fair', 'sea', { place: 'footer' }) });
+  await step('#tipLinkTop', () => p.click('#tipLinkTop'), { n: 'tip_click', p: st(6, 'fair', 'sea', { place: 'top' }) });
   for (const t of tabs) await t.close().catch(() => {});
   const all = await phEvents(p);
   check('TP-23 no event carries the seed', all.every(e => !JSON.stringify(e.p).includes('evtest') && !('seed' in e.p)), JSON.stringify(all));
-  check('TP-23 tip_click only from the two tip-link clicks', all.filter(e => e.n === 'tip_click').length === 2, JSON.stringify(all.map(e => e.n)));
+  check('TP-23 tip_click only from the three tip-link clicks', all.filter(e => e.n === 'tip_click').length === 3, JSON.stringify(all.map(e => e.n)));
 
   // TP-24: storage and init config after a session that pressed every control
   const store = await p.evaluate(() => ({ cookie: document.cookie, ls: Object.keys(localStorage), ss: Object.keys(sessionStorage) }));
@@ -1259,23 +1260,38 @@ for (const scheme of ['light', 'dark']) {
   await tipOpen(t.p);
   await t.p.click('#copy');
   await t.p.waitForTimeout(150);
-  const links = await t.p.evaluate(() => ['tipLink', 'tipLinkFoot'].map(id => {
+  const links = await t.p.evaluate(() => ['tipLink', 'tipLinkFoot', 'tipLinkTop'].map(id => {
     const a = document.getElementById(id);
     return a && { id, vis: a.checkVisibility(), text: a.textContent.trim(), href: a.getAttribute('href'), target: a.target,
       rel: (a.getAttribute('rel') || '').split(/\s+/), svgs: a.querySelectorAll('svg[aria-hidden="true"]').length,
+      label: a.getAttribute('aria-label'), title: a.getAttribute('title'),
       theme: document.documentElement.dataset.theme };
   }));
   for (const l of links) {
     check(`TP-27 ${scheme}: #${l?.id} visible`, !!l && l.vis, JSON.stringify(l));
-    check(`TP-27 ${scheme}: #${l?.id} text "Buy me a coffee"`, !!l && l.text === 'Buy me a coffee', JSON.stringify(l?.text));
+    if (l?.id === 'tipLinkTop') // D-060: an icon link, named by aria-label and title
+      check(`TP-27 ${scheme}: #tipLinkTop aria-label and title "Buy me a coffee", no visible text`,
+        l.label === 'Buy me a coffee' && l.title === 'Buy me a coffee' && l.text === '', JSON.stringify(l));
+    else check(`TP-27 ${scheme}: #${l?.id} text "Buy me a coffee"`, !!l && l.text === 'Buy me a coffee', JSON.stringify(l?.text));
     check(`TP-27 ${scheme}: #${l?.id} href ${TIP_URL}`, !!l && l.href === TIP_URL, l?.href);
     check(`TP-27 ${scheme}: #${l?.id} target _blank, rel noopener`, !!l && l.target === '_blank' && l.rel.includes('noopener'), JSON.stringify(l));
     check(`TP-27 ${scheme}: #${l?.id} holds one svg[aria-hidden] (the cup)`, !!l && l.svgs === 1, `got ${l?.svgs}`);
   }
+  check(`TP-27 ${scheme}: three links have the accessible name "Buy me a coffee"`,
+    await t.p.getByRole('link', { name: 'Buy me a coffee', exact: true }).count() === 3);
+  const g = await t.p.evaluate(() => {
+    const rgb = c => c.match(/[\d.]+/g).slice(0, 3).map(Number);
+    const lum = ([r, g, b]) => { const f = x => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+    const a = lum(rgb(getComputedStyle(document.querySelector('#tipLinkTop svg')).stroke)); // stroke="currentColor", resolved
+    const b = lum(rgb(getComputedStyle(document.body).backgroundColor));
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  });
+  check(`TP-27 ${scheme}: #tipLinkTop icon stroke vs ground >= 3:1 as a graphic (${g.toFixed(2)})`, g >= 3);
   check(`TP-27 ${scheme}: theme is ${scheme === 'dark' ? 'dark' : 'light'}`, links[0] && links[0].theme === (scheme === 'dark' ? 'dark' : 'light'), links[0]?.theme);
   await t.p.emulateMedia({ media: 'print' });
-  check(`TP-27 ${scheme}: both links hidden under print media`, await t.p.evaluate(() =>
-    ['tipLink', 'tipLinkFoot'].every(id => !document.getElementById(id).checkVisibility())));
+  check(`TP-27 ${scheme}: all three links hidden under print media`, await t.p.evaluate(() =>
+    ['tipLink', 'tipLinkFoot', 'tipLinkTop'].every(id => !document.getElementById(id).checkVisibility())));
   check(`TP-27 ${scheme}: no request left the machine`, t.outbound.length === 0, JSON.stringify(t.outbound));
   await t.c.close();
 }
@@ -1390,7 +1406,7 @@ for (const [label, share, want] of [['share resolved', 'ok', true], ['share shee
   await a.p.click('#copy');
   await a.p.waitForFunction(() => !document.getElementById('tipLine').hidden, null, { timeout: 5000 }).catch(() => {});
   const url0 = a.p.url();
-  for (const [id, place] of [['tipLink', 'action'], ['tipLinkFoot', 'footer']]) {
+  for (const [id, place] of [['tipLink', 'action'], ['tipLinkFoot', 'footer'], ['tipLinkTop', 'top']]) {
     const n0 = (await phEvents(a.p)).length, t0 = tabs.length;
     await a.p.click(`#${id}`);
     await a.p.waitForTimeout(400);
@@ -1416,6 +1432,9 @@ for (const [label, share, want] of [['share resolved', 'ok', true], ['share shee
   await t.p.click('#tipLinkFoot');
   await t.p.waitForTimeout(300);
   check('TP-59 analytics off: a tip click opens one tab and throws nothing', tabs.length === 1 && t.errors.length === 0, `${tabs.length} ${t.errors.join(' | ')}`);
+  await t.p.click('#tipLinkTop');
+  await t.p.waitForTimeout(300);
+  check('TP-59 analytics off: a #tipLinkTop click opens one more tab and throws nothing (D-060)', tabs.length === 2 && t.errors.length === 0, `${tabs.length} ${t.errors.join(' | ')}`);
   await t.c.close();
 }
 
