@@ -1001,3 +1001,36 @@ reversal is a new entry that names the old one. Founder calls are marked.
   an impression event for the line (`link_copy` + `save_image` + `print` already bound it).
 - **Affects:** ROADMAP 1.4; `index.html`; TP-27 (both ids), TP-59; D-004 (amended), D-009 and D-017
   stand. Both strings are the founder's (D-005).
+
+## D-056 — Options above the players; player rows collapse on phones (2026-12-06, founder)
+- **Decision:** Founder's call on the Step 3c mock-ups (round 2). (a) Phone order after the action
+  tiles is `#options`, then `#playerCards`, then the legend; this reverses items 7 and 8 of D-021.
+  Desktop is unchanged (D-022). One hairline between blocks, never two. (b) In fair mode each
+  `.player` is a `<details class="card player">`: the `<summary>` is the `.head` row, led by a muted
+  tabular turn numeral that hangs in the left margin, then swatch, name, pips, port bonus and a
+  chevron, with `.bar` under it; the body is `.spots` and `.covers`, word for word. Summary at least
+  44px tall. Closed below 900px, open at 900px and up (`matchMedia` at render). A row the visitor
+  opens or closes keeps that state, per player index, across re-renders for the page load; nothing is
+  stored. Print shows every row expanded: opened on `beforeprint`, put back on `afterprint`, with the
+  CSS `::details-content` rule as a fallback where supported. The classes `.player`, `.head`, `.pips`,
+  `.spots`, `.covers`, `.bar`, `.chip` keep their meaning (D-024). Board only's `.boardnote` is not
+  collapsible. `saveImage()` reads state, so the saved image is unchanged.
+- **Why:** The options decide what the player rows show, so they belong above them; and D-020 asked
+  for "turn order as a short list", which the closed rows now are. The board already draws every
+  settlement and road. Known cost, accepted: "missing Ore" / "Wheat via road" need a tap on a phone.
+- **Alternatives rejected:** one toggle for all rows (each player wants their own row); a gap note in
+  the closed row (a new string and a busier list; revisit if asked for); closed on desktop (room is
+  not the problem there).
+- **Affects:** `index.html` CSS order, `renderPanel`; TP-60; D-021 items 7 and 8.
+
+## D-057 — Three small fixes that ride with the tidy pass (2026-12-06)
+- **Decision:** (a) When the clipboard write fails, the link is shown as selectable text in a line
+  under the action tiles (`<p id="copyFallback" hidden>`, hidden again after the next new board or the
+  next successful copy), not as the `#copy` label; the label stays `Copy link`. This amends D-021's
+  "the link on clipboard failure" in the button. (b) `.method ul.sea-only` is hidden on the classic map
+  (an existing specificity bug showed the Seafarers list there, without its heading). (c) The footer
+  link line is not capped at `70ch`, so it stays on one line on desktop; the "Covers …" line in the
+  desktop player rows must not leave one orphan word on a second line.
+- **Why:** (a) a URL in an 11px tile label wraps letter by letter and cannot be read or selected;
+  (b) and (c) were found on the mock-ups.
+- **Affects:** `index.html`; TP-61; the `test_ui` checks that read the failed-copy link from `#copy`.
