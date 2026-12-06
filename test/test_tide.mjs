@@ -253,9 +253,18 @@ for (const w of [390, 320]) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await page.goto(url('#s=gamenite&p=4')); await ready(page);
   const sea = () => page.evaluate(() => [...document.querySelectorAll('.legend .sea-only')].map(e => e.checkVisibility()));
+  // D-058: terrain items are the resource names only, and the row fits one line at 390px
+  const terrain = () => page.evaluate(() => {
+    const items = [...document.querySelectorAll('.legend .lrow:first-child .items > span')].filter(e => e.checkVisibility());
+    return { texts: items.map(e => e.textContent.trim()), tops: new Set(items.map(e => Math.round(e.getBoundingClientRect().top))).size };
+  });
+  let tr = await terrain();
+  check(JSON.stringify(tr.texts) === '["Wood","Brick","Wheat","Sheep","Ore","Desert"]', `TP-56 classic: terrain items are Wood, Brick, Wheat, Sheep, Ore, Desert (${tr.texts})`);
   check((await sea()).every(v => !v), 'TP-56 classic: legend .sea-only items hidden');
   await page.click('#map button[data-map="sea"]');
   check((await sea()).every(v => v), 'TP-56 Seafarers: legend .sea-only items shown');
+  tr = await terrain();
+  check(JSON.stringify(tr.texts) === '["Wood","Brick","Wheat","Sheep","Ore","Desert","Gold","Sea"]', `TP-56 Seafarers: terrain items add Gold, Sea (${tr.texts})`);
   await page.close();
 }
 

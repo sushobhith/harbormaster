@@ -102,8 +102,9 @@ One `<script>` IIFE, sections in order:
    - `#copyFallback` (D-057): when `clipboard.writeText` fails the link appears there as selectable
      text; the `#copy` label stays. Hidden by the next `generate(true)` and the next successful copy,
      and in print.
-   - Legend: three `.lrow` rows (`.lbl` column + `.items`). Footer: the FAQ fold, then `p.links`
-     (GitHub link · `#feedback`). The physical-setup paragraphs and the Re-draw sentence are the last
+   - Legend: three `.lrow` rows (`.lbl` column + `.items`); terrain items are the resource names only
+     (D-058). Footer: the FAQ fold, then `p.links`, exactly `GitHub · What's missing? Tell me.`
+     (D-058; `GitHub` is the repo link). The physical-setup paragraphs and the Re-draw sentence are the last
      `<li>`s of the cheat sheet's first list.
    **Two modes** (`state.mode`, toggle in toolbar, `&m=board` in hash): `fair` (default,
    pre-assigns settlements/roads/turn order) and `board` (balanced board + ports only, players
@@ -196,7 +197,7 @@ their call.
 node test/test_golden.mjs "$PWD"             # classic outputs byte-identical to the frozen baseline
 node test/test_balance.mjs "$PWD" 100        # from repo root; needs playwright importable
 node test/test_page.mjs "$PWD"               # render/theme/constraint smoke test
-node test/test_ui.mjs "$PWD"                 # toolbar, hash, copy link, history, Today's board TP-41..44, analytics TP-23..25, tagged links / FAQ / feedback TP-49..52, tidy pass TP-54..58, 60, 61 (405 assertions)
+node test/test_ui.mjs "$PWD"                 # toolbar, hash, copy link, history, Today's board TP-41..44, analytics TP-23..25, tagged links / FAQ / feedback TP-49..52, tidy pass TP-54..58, 60, 61 (407 assertions)
 node test/test_tide.mjs "$PWD"               # TP-35..38 theme, ids, 390px layout, contrast; TP-47 tile hue/ΔE; TP-54/56/60 tiles, legend, hairlines at 390 and 320px
 node test/test_assets.mjs "$PWD"             # TP-39/40 fonts + og; TP-45 CI runs every suite; TP-46 previews current
 ```

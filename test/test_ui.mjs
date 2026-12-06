@@ -1068,12 +1068,16 @@ const waitLabel = (p, id, label) => p.waitForFunction(([i, l]) =>
     return { kids: [...ft.children].map(e => e.tagName.toLowerCase() + (e.className ? '.' + e.className : '')),
       outside, line: line ? line.textContent : null,
       gh: !!(line && line.querySelector('a[href="https://github.com/sushobhith/harbormaster"]')),
+      ghText: line && line.querySelector('a[href="https://github.com/sushobhith/harbormaster"]')?.textContent,
       fb: !!(line && line.querySelector('#feedback')),
       last3: lis.slice(-3).map(l => ({ cls: l.className, t: l.textContent })) };
   });
   check('TP-57 footer children are the FAQ fold then the link line', JSON.stringify(f.kids) === JSON.stringify(['details.fold', 'p.links']), JSON.stringify(f.kids));
   check('TP-57 footer text outside the fold is only the link line', norm(f.outside) === norm(f.line || 'x'), JSON.stringify(f.outside));
   check('TP-57 link line holds the GitHub link and #feedback', f.gh && f.fb);
+  check('TP-57 (D-058) footer text outside the fold is exactly "GitHub · What\'s missing? Tell me."',
+    norm(f.outside) === "GitHub · What's missing? Tell me.", JSON.stringify(norm(f.outside)));
+  check('TP-57 (D-058) the GitHub link text is "GitHub"', f.ghText === 'GitHub', JSON.stringify(f.ghText));
   check('TP-57 cheat sheet ends with the classic setup paragraph, word for word',
     f.last3[0] && f.last3[0].cls === 'classic-only' && norm(f.last3[0].t) === SETUP_CLASSIC, JSON.stringify(f.last3[0]));
   check('TP-57 then the Seafarers setup paragraph, word for word',
