@@ -12,7 +12,7 @@ weekday time (vault `ACTION_BOARD.md`).
 <!-- Now = the single current focus. Per-step detail lives in that step's Status line, never here. -->
 
 - **Now:** **The posts (2.5) are next: both of D-048's gates are met.** **1.4, the tip link, is live as of
-  2026-12-06** (commits `44446f0`..`12b8899`, deploy `harbormaster-3clj9wknp` (latest: `harbormaster-56qfdgxbk-sushobhiths-projects.vercel.app`), old host aliased,
+  2026-12-06** (commits `44446f0`..`12b8899`, deploy `harbormaster-3clj9wknp` (latest: `harbormaster-dbl50yyvr`), old host aliased,
   `verify_live` 11/11 including the new tip-link check, TP-30 green, pushed): a cup icon and
   `Buy me a coffee` under the action tiles after Copy link, Save image or Print succeeds, once per page
   load, gone on the next new board (D-055, D-059); the same link on its own footer line; both to
