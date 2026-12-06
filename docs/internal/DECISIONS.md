@@ -759,3 +759,115 @@ reversal is a new entry that names the old one. Founder calls are marked.
   two minutes now, no transfer question later; the founder preferred one account).
 - **Affects:** `index.html` (two hosts), `test/test_ui.mjs` TP-24, `test/test_analytics_live.mjs`,
   ROADMAP 1.2 row, `CLAUDE.md`.
+
+## D-042 — Copy link is built without the query string (2026-12-05)
+- **Decision:** `#copy` builds its link from `location.href.split(/[?#]/)[0]` plus the hash, so nothing
+  after a `?` is ever copied. On `https://harbormaster.fyi/?utm_source=reddit#s=abc&p=4` the copied link
+  is `https://harbormaster.fyi/#s=abc&p=4`. The address bar is left alone.
+- **Why:** The posts (2.5) use tagged links. With `location.href.split("#")[0]` the tag rode into every
+  board a visitor shared, so a friend opening that board would be counted as arriving from Reddit.
+  The brief said `origin + pathname`; that gives `null/Users/...` on `file://`, where every suite loads
+  the page, and the split gives the same result on `https://`, so the split is used.
+- **Alternatives rejected:** `location.origin + location.pathname` (breaks on `file://`); hard-coding
+  `https://harbormaster.fyi/` as the Save image footer does (a copied link on localhost or a preview
+  host would point away from the page it was copied on, and the round-trip tests could not run);
+  stripping the query from the address bar with `replaceState` (PostHog reads campaign tags from the
+  URL when an event is captured, and `page_open` is captured only after `array.js` loads; a link shared
+  from the phone's own share sheet still carries the tag, accepted for now and noted in ROADMAP).
+- **Affects:** `index.html` `#copy` handler; TP-49.
+
+## D-043 — Tagged links for the posts; `utm_source` on `page_open` (2026-12-05)
+- **Decision:** The posts link to `https://harbormaster.fyi/?utm_source=reddit` and
+  `https://harbormaster.fyi/?utm_source=bgg`. No routing or redirect change: a query string on `/`
+  serves the same file, and `<link rel="canonical">` stays `https://harbormaster.fyi/`. Whether the
+  real `array.js`, with the D-036 config, attaches `utm_source` to our `page_open` is checked against
+  the real library (TP-50). **If it does, no code.** If it does not, `page_open` gets one own prop,
+  `utm_source`, read from `new URLSearchParams(location.search).get("utm_source")`, lower-cased, kept
+  only if it matches `^[a-z0-9_-]{1,40}$`, and omitted otherwise.
+- **Why:** The post is the one traffic event the project controls (D-040); the gate needs to tell its
+  arrivals apart from search and direct. `before_send` drops the library's `$set`, which is where
+  initial campaign values normally travel, so the property on the event itself is the thing to prove.
+  The fallback is decided now so a negative result does not cost a second round.
+- **Alternatives rejected:** a path per source (`/r`, `/bgg`: needs redirects, splits the canonical);
+  relying on the referrer (the Reddit app and most in-app browsers send none; the October baseline
+  shows 3 Reddit referrers in 185 visitors); `utm_medium`/`utm_campaign` as well (one post per
+  community, nothing to split).
+- **Affects:** TP-50; `test/test_analytics_live.mjs`; `index.html` only if the fallback is needed.
+
+## D-044 — Step 2.5 page copy: the privacy entry and the feedback link (2026-12-05, founder)
+- **Decision:** (1) Footer FAQ, sixth and last entry, and the same pair as the last item of the
+  FAQPage JSON-LD: Q `Any tracking?` A `No cookies, no accounts, no ads. Just anonymous counts so I
+  know what gets used.` No service names and no list of what is counted. (2) Feedback link in the
+  footer, straight after the "view the code on GitHub" sentence: plain text `What's missing?` followed
+  by the link `Tell me.` (3) The link points at a form the founder creates (no visitor account, no
+  address on the page). This reverses the "no visible privacy line for now" of the ROADMAP 1.2 row.
+- **Why:** D-005: copy is the founder's. Asked and answered one at a time 2026-12-05. On the privacy
+  entry the founder's words were that it is a board game page and does not need to spell out what is
+  counted.
+- **Alternatives rejected:** three longer privacy entries naming Vercel and PostHog (US) and what is
+  counted; no privacy entry at all; `What's missing?` alone as the link; `Missing something? Tell me
+  what.`; a GitHub issue link (visitor needs an account); a mail link (puts an address on the page).
+- **Affects:** `index.html` footer, FAQ and JSON-LD; TP-51, TP-52.
+
+## D-045 — Feedback link mechanics; thirteen events (2026-12-05)
+- **Decision:** `<a id="feedback" href="…" target="_blank" rel="noopener">Tell me.</a>` inside
+  `<footer>`, outside the FAQ `<details>`. Its click handler calls `track("feedback_click")` and does
+  nothing else: no `preventDefault`, the browser opens the form in a new tab. It is hidden in print by
+  the existing `footer{display:none!important}` rule; no new print rule. The event table of D-038
+  becomes thirteen rows, the twelve there unchanged plus:
+
+  | Event | Fires on | Own props |
+  |---|---|---|
+  | `feedback_click` | `#feedback` click | |
+
+  It carries `players`, `mode`, `map` like every event (D-037). `tip_click` stays reserved for 1.4.
+  D-038 stands for everything else; this entry is its successor for the event list.
+- **Why:** ROADMAP 1.6. A new tab keeps the board the visitor was looking at, and leaves the page
+  alive so the event is sent without a beacon. The id lets both UI suites find it (D-024 freezes the
+  existing ids; a new one is allowed).
+- **Alternatives rejected:** a button that opens the form by script (a link is a link; middle-click and
+  long-press should work); an in-page text box (needs somewhere to send it; the page has no server);
+  a toolbar button (the toolbar is for the board, and the fair-mode row is already five wide).
+- **Affects:** `index.html` footer and handlers, the `before_send` comment ("twelve"); TP-52;
+  ROADMAP 1.6 row; `CLAUDE.md` usage analytics section.
+
+## D-046 — `scripts/read_analytics.sh`: read-only HogQL reader (2026-12-05)
+- **Decision:** `scripts/read_analytics.sh [FROM [TO]]`, dates `YYYY-MM-DD` in UTC, both inclusive,
+  default the last 7 days ending today. Bash, `curl` and `jq`. It runs four `HogQLQuery` reads against
+  `POST https://us.posthog.com/api/projects/792687/query/` and prints four plain tables: count per
+  event; `page_open` by `properties.shared`; `page_open` by `properties.utm_source` (empty shown as
+  `(none)`); distinct `distinct_id` per UTC day. The key is read from
+  `~/.config/harbormaster/posthog_personal_key` and passed to `curl` on stdin (`-H @-`), never as an
+  argument, never echoed, no `set -x`; any API error body is printed with the key string replaced.
+  Both arguments must match `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` or the script exits 2 before any request.
+  A missing or empty key file exits 1 with the path named. Two environment overrides exist for the
+  test only: `HM_POSTHOG_KEY_FILE` and `HM_POSTHOG_URL`. It sends only `HogQLQuery` selects.
+- **Why:** The gate (Step 4) and the proxy question (page_open against Vercel page views) both need
+  the same four reads; a script makes them one command and keeps the key out of shell history and
+  process lists. Dates are the only input that reaches the query text, hence the strict pattern.
+- **Alternatives rejected:** a Node script (the repo's other operator script, `verify_live.sh`, is
+  bash and curl); the PostHog dashboard only (not repeatable, not diffable); the key in an
+  environment variable (ends up in history and `ps`); filtering out the 2026-12-05 15:06 UTC test
+  events (four rows; the reader prints what is stored and the ROADMAP names them).
+- **Affects:** `scripts/read_analytics.sh`; TP-53; `CLAUDE.md`; ROADMAP Current State.
+
+## D-047 — Step 2.5 tests (2026-12-05)
+- **Decision:** TP-49 (`test_ui`): a page opened at `?utm_source=x#s=abc&p=4` copies a link with no
+  `?`, equal to the page URL without query plus `#s=abc&p=4`, and that link reopens the identical
+  board. TP-50: (`test_ui`) the same page draws a board, `link[rel=canonical]` is exactly
+  `https://harbormaster.fyi/`, and with the stub exactly one `page_open` is sent; (`test_analytics_live`,
+  by hand) with the real `array.js` the `page_open` request body carries `utm_source: "x"` and no
+  `#` in any URL value. TP-51 (`test_ui`): the footer FAQ has six entries, the JSON-LD FAQPage has six,
+  the last of each is the D-044 pair word for word. TP-52 (`test_ui`): `#feedback` is an `a` inside
+  `footer`, not inside `details`, text `Tell me.`, preceded by `What's missing?`, `target=_blank`,
+  `rel` contains `noopener`, `href` is `https://` and is not a placeholder; visible in Night and Day;
+  `display:none` under print media; one click sends exactly one `feedback_click` with the state props
+  and the page itself does not navigate. TP-53 (`test_assets`): `read_analytics.sh` with a bad date
+  exits 2; with no key file exits 1; with a key file holding a sentinel and `HM_POSTHOG_URL` at a
+  closed local port, neither stdout nor stderr contains the sentinel; the script text contains no
+  `set -x` and no `phx_`. Each guard is shown red first and the red is named in TEST_PLAN.
+- **Why:** House rule: a test that has never been red is not a test. The live half of TP-50 cannot be
+  stubbed, because the question is what the real library does.
+- **Alternatives rejected:** a new suite for the script (TP-45 would need a CI line; `test_assets`
+  already holds the non-page checks); asserting the form URL itself (the founder may change forms).
+- **Affects:** `test/test_ui.mjs`, `test/test_assets.mjs`, `test/test_analytics_live.mjs`, TEST_PLAN.
