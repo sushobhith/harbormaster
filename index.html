@@ -136,6 +136,9 @@
   #tipLinkTop svg{width:22px;height:22px}
   #tipLinkTop:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   #tipLinkTop+#theme{margin-left:-6px} /* the two circles sit 10px apart */
+  /* narrow phones: the tagline must not wrap beside two round buttons (text is wider on some platforms) */
+  header p{white-space:nowrap}
+  @media (max-width:360px){header{gap:.6rem} header p{letter-spacing:.12em} #tipLinkTop+#theme{margin-left:0}}
 
   /* phone: one column; the two column wrappers dissolve so every block can be ordered */
   main{display:flex;flex-direction:column;gap:.9rem}
