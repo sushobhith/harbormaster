@@ -60,7 +60,8 @@ ctx.on('request', r => { try { if (new URL(r.url()).hostname.endsWith('posthog.c
 const ingest = [];
 await ctx.route('https://us.i.posthog.com/**', r => {
   const q = r.request();
-  ingest.push({ method: q.method(), url: q.url(), body: q.postDataBuffer(), headers: q.headers() });
+  let pg = null; try { pg = q.frame().page(); } catch (_) {}
+  ingest.push({ method: q.method(), url: q.url(), body: q.postDataBuffer(), headers: q.headers(), pg });
   return r.abort();
 });
 const page = await ctx.newPage();
@@ -127,9 +128,9 @@ if (events.length) {
   for (const n of ['page_open', 'board_new', 'players_set', 'theme_toggle']) check(`batch contains ${n}`, names.includes(n));
   for (const n of ['$pageview', '$autocapture', '$pageleave']) check(`batch contains no ${n}`, !names.includes(n));
   const D038 = ['page_open', 'board_new', 'board_today', 'board_reroll', 'players_set', 'map_toggle', 'mode_toggle',
-    'option_toggle', 'link_copy', 'save_image', 'print', 'theme_toggle'];
+    'option_toggle', 'link_copy', 'save_image', 'print', 'theme_toggle', 'feedback_click' /* D-045 */];
   const foreign = names.filter(n => !D038.includes(n));
-  check('every event in the batch is one of the twelve D-038 names (no $set, no $-anything)', foreign.length === 0, JSON.stringify(foreign));
+  check('every event in the batch is one of the thirteen D-038/D-045 names (no $set, no $-anything)', foreign.length === 0, JSON.stringify(foreign));
   const urls = [];
   const walk = (o, k = '') => {
     if (o && typeof o === 'object') for (const [kk, v] of Object.entries(o)) walk(v, kk);
@@ -154,6 +155,45 @@ if (events.length) {
   console.log('NOTE: could not decode any capture body; batch-content assertions skipped');
 }
 check('zero page errors', errors.length === 0, errors.join(' | '));
+
+// TP-50 (D-043): a tagged link from a post, /?utm_source=x#s=abc&p=4. Does the real library, with our
+// init config, put utm_source on page_open? And no URL-valued property may carry the hash.
+{
+  const n0 = ingest.length;
+  const tp = await ctx.newPage();
+  const tpErrors = [];
+  tp.on('pageerror', e => tpErrors.push(String(e)));
+  await tp.goto(`${base}/?utm_source=x#s=abc&p=4`);
+  await tp.waitForFunction(() => document.querySelectorAll('#board polygon').length > 0, null, { timeout: 10000 }).catch(() => {});
+  const tpLoaded = await tp.waitForFunction(() => window.posthog && window.posthog.__loaded === true, null, { timeout: 15000 })
+    .then(() => true, () => false);
+  check('TP-50 live: real library loads on the tagged link', tpLoaded);
+  // only requests sent by THIS page (the first page may still be retrying its own batch)
+  const tpEvents = () => ingest.slice(n0).filter(x => isCapture(x) && x.pg === tp).flatMap(c => decode(c) || []);
+  for (let t = 0; t < 30 && !tpEvents().some(e => e.event === 'page_open'); t++) await tp.waitForTimeout(500);
+  const evs = tpEvents();
+  const po = evs.filter(e => e.event === 'page_open');
+  check('TP-50 live: exactly one page_open captured from the tagged link', po.length === 1, JSON.stringify(evs.map(e => e.event)));
+  if (po[0]) {
+    const props = po[0].properties || {};
+    console.log('TP-50 live: page_open property keys:', JSON.stringify(Object.keys(props).sort()));
+    console.log('TP-50 live: page_open utm_source =', JSON.stringify(props.utm_source), '| $current_url =', JSON.stringify(props.$current_url));
+    console.log('TP-50 live: page_open top-level keys:', JSON.stringify(Object.keys(po[0]).sort()));
+    check('TP-50 live: page_open carries utm_source "x"', props.utm_source === 'x', JSON.stringify(props.utm_source));
+    check('TP-50 live: page_open shared true', props.shared === true, JSON.stringify(props.shared));
+    const urlVals = [];
+    const walk = (o, at) => {
+      if (o && typeof o === 'object') { for (const [k, v] of Object.entries(o)) walk(v, `${at}.${k}`); }
+      else if (typeof o === 'string' && (/^[a-z][a-z0-9+.-]*:\/\//i.test(o) || /url|referr|href|pathname/i.test(at))) urlVals.push(`${at}=${o}`);
+    };
+    walk(po[0], 'page_open');
+    console.log('TP-50 live: URL-valued properties:', JSON.stringify(urlVals));
+    check('TP-50 live: page_open has URL-valued properties (so the next check is not vacuous)', urlVals.length > 0);
+    check('TP-50 live: no URL-valued property of page_open contains "#"', urlVals.every(u => !u.split('=').slice(1).join('=').includes('#')), JSON.stringify(urlVals));
+  }
+  check('TP-50 live: zero page errors on the tagged link', tpErrors.length === 0, tpErrors.join(' | '));
+  await tp.close();
+}
 
 // 6. every posthog-host URL requested, without hiding anything
 const unexpected = phUrls.filter(u => !/us-assets\.i\.posthog\.com\/static\/array\.js/.test(u) && !captures.some(c => u.endsWith(c.url)));

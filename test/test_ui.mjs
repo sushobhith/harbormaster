@@ -159,6 +159,28 @@ const linkClean = await page.evaluate(async () => {
 check('copy link plain: no np=1', !linkClean.includes('np=1'), linkClean);
 check('copy link plain: no m=board', !linkClean.includes('m=board'), linkClean);
 
+// --- 5e. TP-49 (D-042): a tagged link's query string is not copied ---
+await load('?utm_source=x#s=abc&p=4');
+const origTagged = await snap();
+await page.click('#copy');
+const linkTagged = await page.evaluate(async () => {
+  try { const t = await navigator.clipboard.readText(); if (t.includes('#s=abc')) return t; } catch (_) {}
+  const b = document.getElementById('copy').textContent;
+  return b.includes('#s=') ? b : location.href;
+});
+check('TP-49 copied link has no "?"', !linkTagged.includes('?'), linkTagged);
+check('TP-49 copied link is the page URL without query + #s=abc&p=4',
+  linkTagged === `file://${dir}/index.html#s=abc&p=4`, linkTagged);
+check('TP-49 address bar keeps the query', await page.evaluate(() => location.search === '?utm_source=x'));
+{
+  const p3 = await ctx.newPage();
+  await p3.goto(linkTagged);
+  await p3.waitForFunction(() => document.querySelectorAll('#board polygon').length > 0, null, { timeout: 5000 }).catch(() => {});
+  const b3 = await p3.evaluate(() => document.getElementById('board').innerHTML);
+  check('TP-49 copied link draws the identical board', b3 === origTagged.board);
+  await p3.close();
+}
+
 // --- 6. hash round-trip: board-only sea link restores all toggles ---
 await load('#s=abc&p=6&m=board&map=sea');
 s = await snap();
@@ -826,6 +848,127 @@ for (const [label, override] of [['(b) no override', undefined], ['(c) empty key
   check(`TP-25${label}: zero requests to any posthog.com host`, a.requests.length === 0, JSON.stringify(a.requests));
   check(`TP-25${label}: no script[src*="posthog"] element`, el === 0, `got ${el}`);
   check(`TP-25${label}: zero page errors`, a.errors.length === 0, a.errors.join(' | '));
+  await a.c.close();
+}
+
+// TP-50 (stub half, D-043): a tagged link from a post draws, keeps the canonical, sends one page_open.
+// The live half (does the real library put utm_source on page_open?) is test/test_analytics_live.mjs.
+{
+  const a = await anaContext({ key: 'phc_test' });
+  const loaded = await phOpen(a.p, '?utm_source=x#s=abc&p=4');
+  check('TP-50 tagged link draws a board', await a.p.evaluate(hasBoard));
+  check('TP-50 canonical stays https://harbormaster.fyi/',
+    await a.p.evaluate(() => document.querySelector('link[rel=canonical]').href) === 'https://harbormaster.fyi/');
+  const ev = await phEvents(a.p);
+  check('TP-50 exactly one page_open on the tagged link, shared true',
+    loaded && ev.length === 1 && ev[0].n === 'page_open' && ev[0].p.shared === true, JSON.stringify(ev));
+  check('TP-50 page_open props on the tagged link',
+    ev[0] && canon(ev[0].p) === canon({ players: 4, mode: 'fair', map: 'classic', shared: true, today: false }), JSON.stringify(ev[0]));
+  check('TP-50 zero page errors on the tagged link', a.errors.length === 0, a.errors.join(' | '));
+  await a.c.close();
+}
+
+// --- 14. footer: tracking FAQ and the feedback link (TP-51, TP-52; D-044, D-045) ---
+const TRACK_Q = 'Any tracking?';
+const TRACK_A = 'No cookies, no accounts, no ads. Just anonymous counts so I know what gets used.';
+await load('#s=footer&p=4');
+// TP-51: the sixth FAQ entry, on the page and in the FAQPage JSON-LD, word for word
+{
+  const f = await page.evaluate(() => {
+    const ps = [...document.querySelectorAll('footer details.fold > p')];
+    const last = ps[ps.length - 1];
+    const b = last && last.querySelector('b');
+    const rest = last && b ? last.textContent.slice(last.textContent.indexOf(b.textContent) + b.textContent.length) : null;
+    let ld = null, err = null;
+    for (const s of document.querySelectorAll('script[type="application/ld+json"]')) {
+      try { const j = JSON.parse(s.textContent); if (j['@type'] === 'FAQPage') ld = j; } catch (e) { err = String(e); }
+    }
+    const me = ld ? ld.mainEntity : [];
+    const lastQ = me[me.length - 1];
+    return { pCount: ps.length, b: b && b.textContent, rest: rest && rest.replace(/\s+/g, ' ').trim(), err,
+      ldCount: me.length, ldName: lastQ && lastQ.name, ldText: lastQ && lastQ.acceptedAnswer && lastQ.acceptedAnswer.text,
+      ldTypes: lastQ && [lastQ['@type'], lastQ.acceptedAnswer && lastQ.acceptedAnswer['@type']] };
+  });
+  check('TP-51 footer FAQ has exactly six <p> entries', f.pCount === 6, `got ${f.pCount}`);
+  check('TP-51 every ld+json block parses', f.err === null, f.err);
+  check('TP-51 FAQPage JSON-LD has six mainEntity items', f.ldCount === 6, `got ${f.ldCount}`);
+  check('TP-51 last FAQ <p> question is the D-044 text', f.b === TRACK_Q, JSON.stringify(f.b));
+  check('TP-51 last FAQ <p> answer is the D-044 text', f.rest === TRACK_A, JSON.stringify(f.rest));
+  check('TP-51 last JSON-LD item name matches the <b> text', f.ldName === TRACK_Q && f.ldName === f.b, JSON.stringify(f.ldName));
+  check('TP-51 last JSON-LD item answer matches the <p> answer', f.ldText === TRACK_A && f.ldText === f.rest, JSON.stringify(f.ldText));
+  check('TP-51 last JSON-LD item is Question/Answer', JSON.stringify(f.ldTypes) === '["Question","Answer"]', JSON.stringify(f.ldTypes));
+}
+// TP-52: the feedback link: place, text, attributes, visibility in both schemes, hidden in print
+{
+  const fb = await page.evaluate(() => {
+    const a = document.getElementById('feedback');
+    if (!a) return null;
+    const prev = a.previousSibling;
+    return { tag: a.tagName, inFooter: !!a.closest('footer'), inDetails: !!a.closest('details'),
+      text: a.textContent, prev: prev && prev.nodeType === 3 ? prev.textContent.replace(/\s+/g, ' ') : null,
+      target: a.target, rel: a.getAttribute('rel') || '', href: a.href };
+  });
+  check('TP-52 #feedback exists', fb !== null);
+  if (fb) {
+    check('TP-52 #feedback is an <a>', fb.tag === 'A', fb.tag);
+    check('TP-52 #feedback is inside <footer>', fb.inFooter);
+    check('TP-52 #feedback is outside the FAQ <details>', !fb.inDetails);
+    check('TP-52 #feedback text is "Tell me."', fb.text === 'Tell me.', JSON.stringify(fb.text));
+    check('TP-52 text before #feedback ends with "What\'s missing? "', !!fb.prev && fb.prev.endsWith("What's missing? "), JSON.stringify(fb.prev));
+    check('TP-52 #feedback target _blank', fb.target === '_blank', fb.target);
+    check('TP-52 #feedback rel contains noopener', fb.rel.split(/\s+/).includes('noopener'), fb.rel);
+    check('TP-52 #feedback href is https', fb.href.startsWith('https://'), fb.href);
+    // expected RED until the real form URL replaces the placeholder at landing (D-045)
+    check('TP-52 #feedback href is the real form (no PENDING / example placeholder)',
+      !fb.href.includes('PENDING') && !fb.href.includes('example'), fb.href);
+  }
+  const vis = () => page.evaluate(() => {
+    const a = document.getElementById('feedback');
+    if (!a) return { ok: false };
+    const r = a.getBoundingClientRect();
+    let chainShown = true;
+    for (let n = a; n; n = n.parentElement) if (getComputedStyle(n).display === 'none') chainShown = false;
+    return { ok: r.width > 0 && r.height > 0 && chainShown, w: r.width, h: r.height, chainShown, theme: document.documentElement.dataset.theme };
+  });
+  for (const scheme of ['dark', 'light']) {
+    await page.emulateMedia({ colorScheme: scheme });
+    const v = await vis();
+    check(`TP-52 #feedback visible under colorScheme ${scheme}`, v.ok, JSON.stringify(v));
+  }
+  await page.emulateMedia({ media: 'print' });
+  const pr = await page.evaluate(() => {
+    const a = document.getElementById('feedback');
+    return { offsetParent: a ? a.offsetParent : 'missing', footer: getComputedStyle(document.querySelector('footer')).display };
+  });
+  check('TP-52 #feedback hidden in print (offsetParent null, footer display none)', pr.offsetParent === null && pr.footer === 'none', JSON.stringify(pr));
+  await page.emulateMedia({ media: null, colorScheme: null });
+}
+// TP-52: one click sends exactly one feedback_click; nothing leaves the machine; the page stays put
+{
+  const a = await anaContext({ key: 'phc_test' });
+  const outbound = [];
+  // registered last, so it wins over anaContext's routes for every non-file URL except the array.js stub
+  await a.c.route(u => u.protocol !== 'file:' && !/\/static\/array\.js$/.test(u.pathname), r => { outbound.push(r.request().url()); return r.abort(); });
+  const popups = [];
+  a.c.on('page', pg => { popups.push(pg); });
+  await phOpen(a.p, '#s=fbtest&p=5&map=sea');
+  const url0 = a.p.url();
+  const n0 = (await phEvents(a.p)).length;
+  const hasLink = await a.p.evaluate(() => !!document.getElementById('feedback'));
+  if (hasLink) await a.p.click('#feedback');
+  await a.p.waitForTimeout(400);
+  for (const pg of popups) await pg.close().catch(() => {});
+  const added = (await phEvents(a.p)).slice(n0);
+  check('TP-52 one click sends exactly one feedback_click', added.length === 1 && added[0].n === 'feedback_click', JSON.stringify(added));
+  check('TP-52 feedback_click props are exactly {players, mode, map}',
+    added[0] && canon(added[0].p) === canon({ players: 5, mode: 'fair', map: 'sea' }), JSON.stringify(added[0]));
+  check('TP-52 feedback_click carries no seed', added.every(e => !JSON.stringify(e.p).includes('fbtest')), JSON.stringify(added));
+  check('TP-52 page URL unchanged after the click', a.p.url() === url0, `${url0} -> ${a.p.url()}`);
+  check('TP-52 the click opened a new tab (target _blank)', popups.length === 1, `got ${popups.length}`);
+  // the new tab's navigation to the form host was intercepted by the abort route above, so it never left
+  check('TP-52 the new tab\'s request to the form host was intercepted and aborted',
+    popups.length === 0 || outbound.some(u => /forms\.gle|docs\.google\.com|tally\.so|example/.test(u)), JSON.stringify(outbound));
+  check('TP-52 click context: zero page errors', a.errors.length === 0, a.errors.join(' | '));
   await a.c.close();
 }
 
