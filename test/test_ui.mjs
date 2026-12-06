@@ -659,6 +659,7 @@ const anaContext = async (override, route = 'stub') => {
   }, override);
   // registered first so the array.js route below (registered last) takes precedence over it
   await c.route(/posthog\.com/, r => r.abort()); // anything else on a posthog host never leaves
+  await c.route(/buymeacoffee\.com/, r => r.abort()); // a tip link's new tab never fetches the page (D-055)
   await c.route('**/static/array.js', async r => {
     if (route === 'abort') return r.abort();
     if (route !== 'stub') await route;
@@ -741,9 +742,15 @@ const phOpen = async (p, hash) => {
   const nextTheme = await p.evaluate(() => (document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
   await step('#theme', () => p.click('#theme'), { n: 'theme_toggle', p: st(6, 'board', 'sea', { theme: nextTheme }) });
   await step('#mode fair', () => p.click('#mode button[data-mode="fair"]'), { n: 'mode_toggle', p: st(6, 'fair', 'sea') });
+  // D-055: the #copy step above showed the tip line; each tip link sends one tip_click, the tab it opens is closed
+  const tabs = [];
+  a.c.on('page', pg => tabs.push(pg));
+  await step('#tipLink', () => p.click('#tipLink'), { n: 'tip_click', p: st(6, 'fair', 'sea', { place: 'action' }) });
+  await step('#tipLinkFoot', () => p.click('#tipLinkFoot'), { n: 'tip_click', p: st(6, 'fair', 'sea', { place: 'footer' }) });
+  for (const t of tabs) await t.close().catch(() => {});
   const all = await phEvents(p);
   check('TP-23 no event carries the seed', all.every(e => !JSON.stringify(e.p).includes('evtest') && !('seed' in e.p)), JSON.stringify(all));
-  check('TP-23 no tip_click event', all.every(e => e.n !== 'tip_click'));
+  check('TP-23 tip_click only from the two tip-link clicks', all.filter(e => e.n === 'tip_click').length === 2, JSON.stringify(all.map(e => e.n)));
 
   // TP-24: storage and init config after a session that pressed every control
   const store = await p.evaluate(() => ({ cookie: document.cookie, ls: Object.keys(localStorage), ss: Object.keys(sessionStorage) }));
@@ -1062,7 +1069,8 @@ const waitLabel = (p, id, label) => p.waitForFunction(([i, l]) =>
   const { c, p } = await phone('#s=foot&p=4');
   const f = await p.evaluate(() => {
     const ft = document.querySelector('footer');
-    const outside = [...ft.childNodes].filter(n => !(n.nodeType === 1 && n.matches('details.fold'))).map(n => n.textContent).join('');
+    // D-059: the tip link has its own line between the fold and the link line
+    const outside = [...ft.childNodes].filter(n => !(n.nodeType === 1 && n.matches('details.fold, p.tip'))).map(n => n.textContent).join('');
     const line = ft.querySelector(':scope > p.links');
     const lis = [...document.querySelectorAll('#methodCard > ul:first-of-type > li')];
     return { kids: [...ft.children].map(e => e.tagName.toLowerCase() + (e.className ? '.' + e.className : '')),
@@ -1072,11 +1080,11 @@ const waitLabel = (p, id, label) => p.waitForFunction(([i, l]) =>
       fb: !!(line && line.querySelector('#feedback')),
       last3: lis.slice(-3).map(l => ({ cls: l.className, t: l.textContent })) };
   });
-  check('TP-57 footer children are the FAQ fold then the link line', JSON.stringify(f.kids) === JSON.stringify(['details.fold', 'p.links']), JSON.stringify(f.kids));
-  check('TP-57 footer text outside the fold is only the link line', norm(f.outside) === norm(f.line || 'x'), JSON.stringify(f.outside));
+  check('TP-57 footer children are the FAQ fold, the tip line, then the link line (D-059)', JSON.stringify(f.kids) === JSON.stringify(['details.fold', 'p.tip', 'p.links']), JSON.stringify(f.kids));
+  check('TP-57 footer text outside the fold and the tip line is only the link line', norm(f.outside) === norm(f.line || 'x'), JSON.stringify(f.outside));
   check('TP-57 link line holds the GitHub link and #feedback', f.gh && f.fb);
-  check('TP-57 (D-058) footer text outside the fold is exactly "GitHub · What\'s missing? Tell me."',
-    norm(f.outside) === "GitHub · What's missing? Tell me.", JSON.stringify(norm(f.outside)));
+  check('TP-57 (D-058) p.links text is exactly "GitHub · What\'s missing? Tell me."',
+    norm(f.line || '') === "GitHub · What's missing? Tell me." && norm(f.outside) === norm(f.line || ''), JSON.stringify(norm(f.line || '')));
   check('TP-57 (D-058) the GitHub link text is "GitHub"', f.ghText === 'GitHub', JSON.stringify(f.ghText));
   check('TP-57 cheat sheet ends with the classic setup paragraph, word for word',
     f.last3[0] && f.last3[0].cls === 'classic-only' && norm(f.last3[0].t) === SETUP_CLASSIC, JSON.stringify(f.last3[0]));
@@ -1225,6 +1233,190 @@ const waitLabel = (p, id, label) => p.waitForFunction(([i, l]) =>
   await phOpen(on.p, '#s=seen&p=4');
   check('TP-58 analytics on: exactly one IntersectionObserver', await on.p.evaluate(() => window.__ioCount) === 1, String(await on.p.evaluate(() => window.__ioCount)));
   await on.c.close();
+}
+
+// --- 16. Tip link (TP-27, TP-59; D-055, D-059) ---
+const TIP_URL = 'https://buymeacoffee.com/harbormaster';
+// every context here blocks the network: nothing is fetched from the tip host or anywhere else
+const tipCtx = async (init, opts = {}) => {
+  const c = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['clipboard-read', 'clipboard-write'], ...opts });
+  const outbound = [];
+  await c.route(u => u.protocol !== 'file:', r => { outbound.push(r.request().url()); return r.abort(); });
+  await c.addInitScript(() => { window.print = () => {}; });
+  if (init) await c.addInitScript(init);
+  const errors = [];
+  const p = await c.newPage();
+  p.on('pageerror', e => errors.push(String(e)));
+  return { c, p, outbound, errors };
+};
+const tipOpen = async (p, hash = '#s=tip&p=4') => { await p.goto(`file://${dir}/index.html${hash}`); await p.waitForFunction(hasBoard); };
+const tipShown = p => p.evaluate(() => { const t = document.getElementById('tipLine'); return !t.hidden && t.checkVisibility(); });
+const saveDone = p => p.waitForFunction(() => document.getElementById('saveImg').textContent === 'Save image', null, { timeout: 15000 }).catch(() => {});
+
+// TP-27: both links, both themes; hidden under print media
+for (const scheme of ['light', 'dark']) {
+  const t = await tipCtx(null, { colorScheme: scheme });
+  await tipOpen(t.p);
+  await t.p.click('#copy');
+  await t.p.waitForTimeout(150);
+  const links = await t.p.evaluate(() => ['tipLink', 'tipLinkFoot'].map(id => {
+    const a = document.getElementById(id);
+    return a && { id, vis: a.checkVisibility(), text: a.textContent.trim(), href: a.getAttribute('href'), target: a.target,
+      rel: (a.getAttribute('rel') || '').split(/\s+/), svgs: a.querySelectorAll('svg[aria-hidden="true"]').length,
+      theme: document.documentElement.dataset.theme };
+  }));
+  for (const l of links) {
+    check(`TP-27 ${scheme}: #${l?.id} visible`, !!l && l.vis, JSON.stringify(l));
+    check(`TP-27 ${scheme}: #${l?.id} text "Buy me a coffee"`, !!l && l.text === 'Buy me a coffee', JSON.stringify(l?.text));
+    check(`TP-27 ${scheme}: #${l?.id} href ${TIP_URL}`, !!l && l.href === TIP_URL, l?.href);
+    check(`TP-27 ${scheme}: #${l?.id} target _blank, rel noopener`, !!l && l.target === '_blank' && l.rel.includes('noopener'), JSON.stringify(l));
+    check(`TP-27 ${scheme}: #${l?.id} holds one svg[aria-hidden] (the cup)`, !!l && l.svgs === 1, `got ${l?.svgs}`);
+  }
+  check(`TP-27 ${scheme}: theme is ${scheme === 'dark' ? 'dark' : 'light'}`, links[0] && links[0].theme === (scheme === 'dark' ? 'dark' : 'light'), links[0]?.theme);
+  await t.p.emulateMedia({ media: 'print' });
+  check(`TP-27 ${scheme}: both links hidden under print media`, await t.p.evaluate(() =>
+    ['tipLink', 'tipLinkFoot'].every(id => !document.getElementById(id).checkVisibility())));
+  check(`TP-27 ${scheme}: no request left the machine`, t.outbound.length === 0, JSON.stringify(t.outbound));
+  await t.c.close();
+}
+
+// TP-59: when the line shows, and when it does not
+{
+  const t = await tipCtx();
+  await tipOpen(t.p);
+  check('TP-59 #tipLine hidden at load', !(await tipShown(t.p)));
+  await t.p.evaluate(() => dispatchEvent(new Event('afterprint')));
+  check('TP-59 afterprint without a #print click does not show it', !(await tipShown(t.p)));
+  await t.p.click('#copy');
+  await t.p.waitForTimeout(150);
+  check('TP-59 shown after a successful #copy', await tipShown(t.p));
+  await t.p.click('#reroll');
+  check('TP-59 kept by #reroll', await tipShown(t.p));
+  await t.p.click('#noPorts');
+  check('TP-59 kept by an option toggle (#noPorts)', await tipShown(t.p));
+  await t.p.click('#newBoard');
+  check('TP-59 hidden after #newBoard', !(await tipShown(t.p)));
+  await t.p.click('#copy');
+  await t.p.waitForTimeout(150);
+  check('TP-59 not shown again by a second #copy in the same page load', !(await tipShown(t.p)));
+  await t.p.goto('about:blank');
+  await tipOpen(t.p, '#s=tip&p=4&map=sea');
+  await t.p.click('#players button[data-n="5"]');
+  check('TP-59 still hidden after a player change on a fresh load', !(await tipShown(t.p)));
+  check('TP-59 no request left the machine', t.outbound.length === 0, JSON.stringify(t.outbound));
+  check('TP-59 zero page errors', t.errors.length === 0, t.errors.join(' | '));
+  await t.c.close();
+}
+{
+  // clipboard write fails: the fallback line, not the tip line
+  const t = await tipCtx(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('denied')); });
+  await tipOpen(t.p);
+  await t.p.click('#copy');
+  await t.p.waitForTimeout(150);
+  check('TP-59 not shown when the clipboard write fails', !(await tipShown(t.p)) && await t.p.evaluate(() => document.getElementById('copyFallback').checkVisibility()));
+  await t.c.close();
+}
+for (const [label, share, want] of [['share resolved', 'ok', true], ['share sheet cancelled (AbortError)', 'abort', false], ['export error', 'error', false]]) {
+  const c2 = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await c2.route(u => u.protocol !== 'file:', r => r.abort());
+  await c2.addInitScript(mode => {
+    navigator.canShare = () => true;
+    navigator.share = async () => {
+      if (mode === 'abort') throw new DOMException('cancelled', 'AbortError');
+      if (mode === 'error') throw new Error('export failed');
+    };
+  }, share);
+  const p = await c2.newPage();
+  const errs = [];
+  p.on('pageerror', e => errs.push(String(e)));
+  await tipOpen(p);
+  await p.click('#saveImg');
+  await saveDone(p);
+  await p.waitForTimeout(100);
+  check(`TP-59 #saveImg, ${label}: tip line ${want ? 'shown' : 'not shown'}`, (await tipShown(p)) === want);
+  check(`TP-59 #saveImg, ${label}: zero page errors`, errs.length === 0, errs.join(' | '));
+  await c2.close();
+}
+{
+  // download path (no file sharing): the download starting counts as success
+  const t = await tipCtx(() => { navigator.canShare = () => false; });
+  await tipOpen(t.p);
+  const dl = t.p.waitForEvent('download', { timeout: 15000 }).catch(() => null);
+  await t.p.click('#saveImg');
+  const d = await dl;
+  await saveDone(t.p);
+  check('TP-59 #saveImg download path: a download started', !!d);
+  check('TP-59 #saveImg download path: tip line shown', await tipShown(t.p));
+  await t.c.close();
+}
+{
+  // print: shown after afterprint that follows a #print click
+  const t = await tipCtx();
+  await tipOpen(t.p);
+  await t.p.click('#print');
+  check('TP-59 #print alone (before afterprint) does not show it', !(await tipShown(t.p)));
+  await t.p.evaluate(() => dispatchEvent(new Event('afterprint')));
+  check('TP-59 shown after afterprint following a #print click', await tipShown(t.p));
+  await t.p.emulateMedia({ media: 'print' });
+  check('TP-59 #tipLine hidden in the print layout', await t.p.evaluate(() => getComputedStyle(document.getElementById('tipLine')).display === 'none'));
+  await t.c.close();
+}
+{
+  // the export contains neither link: capture the SVG the PNG is drawn from
+  const t = await tipCtx(() => {
+    navigator.canShare = () => true; navigator.share = async () => {};
+    const orig = XMLSerializer.prototype.serializeToString;
+    window.__svgs = [];
+    XMLSerializer.prototype.serializeToString = function (n) { const s = orig.call(this, n); window.__svgs.push(s); return s; };
+  });
+  await tipOpen(t.p);
+  await t.p.click('#copy');
+  await t.p.waitForTimeout(150);
+  await t.p.click('#saveImg');
+  await saveDone(t.p);
+  const svgs = await t.p.evaluate(() => window.__svgs);
+  check('TP-59 the export SVG was captured', svgs.length >= 1 && svgs.some(x => x.includes('<svg')), `got ${svgs.length}`);
+  check('TP-59 the export SVG contains neither tip link', svgs.every(x => !x.includes('buymeacoffee') && !x.includes('Buy me a coffee') && !x.includes('tipLink')));
+  await t.c.close();
+}
+{
+  // clicks with analytics on (stub): one tip_click each with place and state props, one new tab, page stays put
+  const a = await anaContext({ key: 'phc_test' });
+  const outbound = [];
+  await a.c.route(u => u.protocol !== 'file:' && !/\/static\/array\.js$/.test(u.pathname), r => { outbound.push(r.request().url()); return r.abort(); });
+  const tabs = [];
+  a.c.on('page', pg => tabs.push(pg));
+  await phOpen(a.p, '#s=tipclick&p=5&map=sea');
+  await a.p.click('#copy');
+  await a.p.waitForFunction(() => !document.getElementById('tipLine').hidden, null, { timeout: 5000 }).catch(() => {});
+  const url0 = a.p.url();
+  for (const [id, place] of [['tipLink', 'action'], ['tipLinkFoot', 'footer']]) {
+    const n0 = (await phEvents(a.p)).length, t0 = tabs.length;
+    await a.p.click(`#${id}`);
+    await a.p.waitForTimeout(400);
+    const added = (await phEvents(a.p)).slice(n0);
+    check(`TP-59 #${id}: exactly one tip_click`, added.length === 1 && added[0].n === 'tip_click', JSON.stringify(added));
+    check(`TP-59 #${id}: props are exactly {place: ${place}, players, mode, map}`,
+      added[0] && canon(added[0].p) === canon({ place, players: 5, mode: 'fair', map: 'sea' }), JSON.stringify(added[0]));
+    check(`TP-59 #${id}: opened one new tab`, tabs.length === t0 + 1, `tabs ${t0} -> ${tabs.length}`);
+    check(`TP-59 #${id}: the page did not navigate`, a.p.url() === url0, `${url0} -> ${a.p.url()}`);
+  }
+  for (const pg of tabs) await pg.close().catch(() => {});
+  check('TP-59 the new tabs\' requests to the tip host were intercepted and aborted',
+    outbound.length > 0 && outbound.every(u => /buymeacoffee\.com/.test(u)), JSON.stringify(outbound));
+  check('TP-59 click context: zero page errors', a.errors.length === 0, a.errors.join(' | '));
+  await a.c.close();
+}
+{
+  // analytics off: a tip click throws nothing and still opens the tab
+  const t = await tipCtx();
+  const tabs = [];
+  t.c.on('page', pg => tabs.push(pg));
+  await tipOpen(t.p);
+  await t.p.click('#tipLinkFoot');
+  await t.p.waitForTimeout(300);
+  check('TP-59 analytics off: a tip click opens one tab and throws nothing', tabs.length === 1 && t.errors.length === 0, `${tabs.length} ${t.errors.join(' | ')}`);
+  await t.c.close();
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

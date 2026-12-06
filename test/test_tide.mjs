@@ -147,6 +147,9 @@ for (const scheme of ['dark', 'light']) {
     add('#seedLabel', document.getElementById('seedLabel'));
     add('legend 6/8 pill', document.querySelector('.legend .tokpill'));
     add('pressed segment', document.querySelector('.seg button[aria-pressed="true"]'));
+    document.getElementById('tipLine').hidden = false; // TP-27/D-055: measure the after-action link as shown
+    add('tip link (after action)', document.querySelector('#tipLink span'));
+    add('tip link (footer)', document.querySelector('#tipLinkFoot span'));
     const nums = [...document.querySelectorAll('#board text')].filter(t => t.getAttribute('font-size') === '15');
     for (const [name, t] of [['token number (plain)', nums.find(t => !['6', '8'].includes(t.textContent))],
                               ['token number (6/8)', nums.find(t => ['6', '8'].includes(t.textContent))]]) {
@@ -266,6 +269,27 @@ for (const w of [390, 320]) {
   tr = await terrain();
   check(JSON.stringify(tr.texts) === '["Wood","Brick","Wheat","Sheep","Ore","Desert","Gold","Sea"]', `TP-56 Seafarers: terrain items add Gold, Sea (${tr.texts})`);
   await page.close();
+}
+
+// ---------- TP-59 layout: no horizontal scroll with the tip line shown ----------
+for (const w of [390, 320]) {
+  for (const scheme of ['light', 'dark']) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: 844 }, colorScheme: scheme, permissions: ['clipboard-read', 'clipboard-write'] });
+    const page = await ctx.newPage();
+    await page.goto(url('#s=gamenite&p=4')); await ready(page);
+    await page.click('#copy');
+    await page.waitForFunction(() => !document.getElementById('tipLine').hidden, null, { timeout: 5000 }).catch(() => {});
+    const r = await page.evaluate(() => {
+      const a = document.getElementById('tipLink').getBoundingClientRect(), t = document.querySelector('.row-sec').getBoundingClientRect(),
+        o = document.getElementById('options').getBoundingClientRect();
+      return { shown: !document.getElementById('tipLine').hidden, sw: document.documentElement.scrollWidth,
+        between: a.top >= t.bottom && a.bottom <= o.top, centre: Math.abs((a.left + a.right) / 2 - innerWidth / 2) };
+    });
+    check(r.shown && r.sw <= w, `TP-59 ${w}px ${scheme}: tip line shown, no horizontal scroll (scrollWidth ${r.sw})`);
+    check(r.between, `TP-59 ${w}px ${scheme}: tip link sits between the tiles and #options`);
+    check(r.centre <= 2, `TP-59 ${w}px ${scheme}: icon + text centred as one unit (off by ${r.centre.toFixed(1)}px)`);
+    await ctx.close();
+  }
 }
 
 await browser.close();

@@ -47,6 +47,8 @@ check_get "$NEW/ 200 with canonical https://$NEW/" "https://$NEW/" "rel=\"canoni
 check_get "$NEW/og-image.png 200 image/png" "https://$NEW/og-image.png" "" "image/png"
 check_get "$NEW/sitemap.xml 200 naming https://$NEW/" "https://$NEW/sitemap.xml" "https://$NEW/"
 check_get "$NEW/robots.txt 200 naming https://$NEW/sitemap.xml" "https://$NEW/robots.txt" "https://$NEW/sitemap.xml"
+# D-055/D-059: the footer tip link is deployed (the after-action line is the same href, shown by script)
+check_get "$NEW/ carries #tipLinkFoot -> https://buymeacoffee.com/harbormaster" "https://$NEW/" 'id="tipLinkFoot" href="https://buymeacoffee.com/harbormaster"'
 
 # D-025: self-hosted font is deployed (guards against a future .vercelignore rule dropping fonts/)
 what="$NEW/fonts/manrope-latin.woff2 200 font/woff2"

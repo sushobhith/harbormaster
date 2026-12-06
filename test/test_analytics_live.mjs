@@ -43,7 +43,10 @@ const browser = await chromium.launch();
 const probe = await browser.newPage();
 const ua = (await probe.evaluate(() => navigator.userAgent)).replace('HeadlessChrome', 'Chrome');
 await probe.close();
-const ctx = await browser.newContext({ userAgent: ua });
+const ctx = await browser.newContext({ userAgent: ua, permissions: ['clipboard-read', 'clipboard-write'] });
+// D-055: the tip link's new tab must never fetch buymeacoffee.com; every request to it is recorded and aborted
+const tipRequests = [];
+await ctx.route(/buymeacoffee\.com/, r => { tipRequests.push(r.request().url()); return r.abort(); });
 await ctx.addInitScript(() => {
   window.__hmAnalytics = { key: 'phc_livecheck' };
   Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false });
@@ -103,9 +106,18 @@ await page.click('#players button[data-n="5"]');
 await page.click('#theme');
 // TP-58 (D-054): scroll to the bottom so section_seen fires for the sections not yet in view
 await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+// TP-59 (D-055): a successful copy shows the tip line; one click on #tipLink sends tip_click (its tab is aborted)
+await page.click('#copy');
+await page.waitForFunction(() => !document.getElementById('tipLine').hidden, null, { timeout: 5000 }).catch(() => {});
+const tipTab = ctx.waitForEvent('page', { timeout: 5000 }).catch(() => null);
+await page.click('#tipLink');
+const tab = await tipTab;
+if (tab) { await tab.waitForTimeout(300); await tab.close().catch(() => {}); }
+check('TP-59 live: #tipLink opened one new tab', !!tab);
 const isCapture = x => x.method === 'POST' && /\/(e|i\/v0\/e|batch)\/?$/.test(new URL(x.url).pathname);
-const seenSent = () => ingest.filter(isCapture).some(c => (decode(c) || []).some(e => e.event === 'section_seen'));
-for (let t = 0; t < 30 && !(ingest.some(isCapture) && seenSent()); t++) await page.waitForTimeout(500);
+const sent = n => ingest.filter(isCapture).some(c => (decode(c) || []).some(e => e.event === n));
+for (let t = 0; t < 30 && !(sent('section_seen') && sent('tip_click')); t++) await page.waitForTimeout(500);
+check('TP-59 live: the tip tab\'s request(s) to buymeacoffee.com were aborted, nothing fetched', tipRequests.length > 0 && tipRequests.every(u => /buymeacoffee\.com/.test(u)), JSON.stringify(tipRequests));
 const captures = ingest.filter(isCapture);
 check('at least one capture request reached us.i.posthog.com (then aborted)', captures.length > 0,
   JSON.stringify(ingest.map(x => `${x.method} ${x.url}`)));
@@ -128,12 +140,14 @@ console.log(`decoded ${events.length} event(s) from ${captures.length} capture r
 if (events.length) {
   const names = events.map(e => e.event);
   console.log('events in batch:', JSON.stringify(names));
-  for (const n of ['page_open', 'board_new', 'players_set', 'theme_toggle', 'section_seen' /* TP-58 */]) check(`batch contains ${n}`, names.includes(n));
+  for (const n of ['page_open', 'board_new', 'players_set', 'theme_toggle', 'section_seen' /* TP-58 */, 'link_copy', 'tip_click' /* TP-59 */]) check(`batch contains ${n}`, names.includes(n));
+  const tc = events.find(e => e.event === 'tip_click');
+  if (tc) check('TP-59 live: tip_click place is "action"', tc.properties.place === 'action', JSON.stringify(tc.properties.place));
   for (const n of ['$pageview', '$autocapture', '$pageleave']) check(`batch contains no ${n}`, !names.includes(n));
   const D038 = ['page_open', 'board_new', 'board_today', 'board_reroll', 'players_set', 'map_toggle', 'mode_toggle',
-    'option_toggle', 'link_copy', 'save_image', 'print', 'theme_toggle', 'feedback_click' /* D-045 */, 'section_seen' /* D-054 */];
+    'option_toggle', 'link_copy', 'save_image', 'print', 'theme_toggle', 'feedback_click' /* D-045 */, 'section_seen' /* D-054 */, 'tip_click' /* D-055 */];
   const foreign = names.filter(n => !D038.includes(n));
-  check('every event in the batch is one of the fourteen D-038/D-045/D-054 names (no $set, no $-anything)', foreign.length === 0, JSON.stringify(foreign));
+  check('every event in the batch is one of the fifteen D-038/D-045/D-054/D-055 names (no $set, no $-anything)', foreign.length === 0, JSON.stringify(foreign));
   const urls = [];
   const walk = (o, k = '') => {
     if (o && typeof o === 'object') for (const [kk, v] of Object.entries(o)) walk(v, kk);
