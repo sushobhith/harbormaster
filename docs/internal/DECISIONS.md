@@ -1047,3 +1047,21 @@ reversal is a new entry that names the old one. Founder calls are marked.
 - **Why:** D-005. The short terrain row fits one line on a phone; the cheat sheet's Seafarers notes
   already say what gold does.
 - **Affects:** `index.html`; TP-56, TP-57.
+
+## D-059 — Tip link: copy, cup icon, own footer line; no header icon (amends D-055) (2026-12-06, founder)
+- **Decision:** Founder's calls on the Step 1.4 mock-ups (two rounds).
+  1. **Text:** both links read exactly `Buy me a coffee`. The after-action line holds only the link,
+     no lead-in sentence.
+  2. **Cup icon:** a small inline outline cup (`svg[aria-hidden]`, `stroke="currentColor"`, the tile
+     icons' style) sits before the text in both links, as in `d-390-light-tip-icon.png` and
+     `d-390-light-footer-icon.png`.
+  3. **After-action line position:** under the action tiles, above `#options` (D-055 unchanged).
+  4. **Footer:** `#tipLinkFoot` is on its own line, `<p class="tip">`, between the FAQ fold and the
+     `p.links` line, set apart by spacing only. `p.links` stays exactly
+     `GitHub · What's missing? Tell me.` (D-058). This replaces D-053/D-055's "same line".
+  5. **No header icon.** A round cup button beside `#theme` was mocked and left out: unlabelled, it
+     reads as a setting, and it asks before the visitor has done anything. Cheap to add later with
+     `place:"top"` if the two placements get no clicks.
+- **Why:** D-005; the founder picked the icon versions from the shots. `tip_click` keeps
+  `place: "action" | "footer"`.
+- **Affects:** `index.html`; TP-27, TP-57 (footer now `details.fold`, `p.tip`, `p.links`), TP-59.
