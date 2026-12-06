@@ -89,7 +89,7 @@ async function audit(page, label) {
       minDist = Math.min(minDist, Math.hypot(houses[i].x - houses[j].x, houses[i].y - houses[j].y));
     const perPlayer = {};
     houses.forEach(h => perPlayer[h.player] = (perPlayer[h.player] || 0) + 1);
-    const fair = document.getElementById('fairCard').innerText.replace(/\n/g, ' ');
+    const fair = document.querySelector('#fairCard summary').innerText.replace(/\n/g, ' '); // D-051: the headline; the detail is a closed <details>
     const pips = [...document.querySelectorAll('.player .pips')].map(e => parseInt(e.textContent));
     return { hexCount: hexes.length, tokenCount: hexNum.filter(Boolean).length,
       redAdj, twinAdj, sameResAdj, houseCount: houses.length, perPlayer,

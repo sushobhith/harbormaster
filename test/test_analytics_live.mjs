@@ -79,23 +79,6 @@ const lib = await page.evaluate(() => ({ init: typeof (window.posthog && window.
 check('window.posthog.init is a function (real library installed itself)', lib.init === 'function', JSON.stringify(lib));
 check('window.posthog.__loaded is true', loaded && lib.loaded, JSON.stringify(lib));
 
-// 4. a few controls, then wait for the batched capture
-await page.click('#newBoard');
-await page.click('#players button[data-n="5"]');
-await page.click('#theme');
-const isCapture = x => x.method === 'POST' && /\/(e|i\/v0\/e|batch)\/?$/.test(new URL(x.url).pathname);
-for (let t = 0; t < 30 && !ingest.some(isCapture); t++) await page.waitForTimeout(500);
-const captures = ingest.filter(isCapture);
-check('at least one capture request reached us.i.posthog.com (then aborted)', captures.length > 0,
-  JSON.stringify(ingest.map(x => `${x.method} ${x.url}`)));
-
-const store = await page.evaluate(() => ({ cookie: document.cookie, ls: Object.keys(localStorage), ss: Object.keys(sessionStorage) }));
-check('document.cookie is empty', store.cookie === '', JSON.stringify(store.cookie));
-check('localStorage keys are a subset of ["hm-theme"]', store.ls.every(k => k === 'hm-theme'), JSON.stringify(store.ls));
-check('sessionStorage has no keys', store.ss.length === 0, JSON.stringify(store.ss));
-const ctxCookies = await ctx.cookies();
-check('browser context holds no cookies for any host', ctxCookies.length === 0, JSON.stringify(ctxCookies.map(c => `${c.domain}:${c.name}`)));
-
 // decode the batch bodies (gzip-js, base64 form, or plain JSON)
 const decode = x => {
   if (!x.body) return null;
@@ -114,6 +97,26 @@ const decode = x => {
   }
   return null;
 };
+// 4. a few controls, then wait for the batched capture
+await page.click('#newBoard');
+await page.click('#players button[data-n="5"]');
+await page.click('#theme');
+// TP-58 (D-054): scroll to the bottom so section_seen fires for the sections not yet in view
+await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+const isCapture = x => x.method === 'POST' && /\/(e|i\/v0\/e|batch)\/?$/.test(new URL(x.url).pathname);
+const seenSent = () => ingest.filter(isCapture).some(c => (decode(c) || []).some(e => e.event === 'section_seen'));
+for (let t = 0; t < 30 && !(ingest.some(isCapture) && seenSent()); t++) await page.waitForTimeout(500);
+const captures = ingest.filter(isCapture);
+check('at least one capture request reached us.i.posthog.com (then aborted)', captures.length > 0,
+  JSON.stringify(ingest.map(x => `${x.method} ${x.url}`)));
+
+const store = await page.evaluate(() => ({ cookie: document.cookie, ls: Object.keys(localStorage), ss: Object.keys(sessionStorage) }));
+check('document.cookie is empty', store.cookie === '', JSON.stringify(store.cookie));
+check('localStorage keys are a subset of ["hm-theme"]', store.ls.every(k => k === 'hm-theme'), JSON.stringify(store.ls));
+check('sessionStorage has no keys', store.ss.length === 0, JSON.stringify(store.ss));
+const ctxCookies = await ctx.cookies();
+check('browser context holds no cookies for any host', ctxCookies.length === 0, JSON.stringify(ctxCookies.map(c => `${c.domain}:${c.name}`)));
+
 const events = [];
 let undecoded = 0;
 for (const c of captures) {
@@ -125,12 +128,12 @@ console.log(`decoded ${events.length} event(s) from ${captures.length} capture r
 if (events.length) {
   const names = events.map(e => e.event);
   console.log('events in batch:', JSON.stringify(names));
-  for (const n of ['page_open', 'board_new', 'players_set', 'theme_toggle']) check(`batch contains ${n}`, names.includes(n));
+  for (const n of ['page_open', 'board_new', 'players_set', 'theme_toggle', 'section_seen' /* TP-58 */]) check(`batch contains ${n}`, names.includes(n));
   for (const n of ['$pageview', '$autocapture', '$pageleave']) check(`batch contains no ${n}`, !names.includes(n));
   const D038 = ['page_open', 'board_new', 'board_today', 'board_reroll', 'players_set', 'map_toggle', 'mode_toggle',
-    'option_toggle', 'link_copy', 'save_image', 'print', 'theme_toggle', 'feedback_click' /* D-045 */];
+    'option_toggle', 'link_copy', 'save_image', 'print', 'theme_toggle', 'feedback_click' /* D-045 */, 'section_seen' /* D-054 */];
   const foreign = names.filter(n => !D038.includes(n));
-  check('every event in the batch is one of the thirteen D-038/D-045 names (no $set, no $-anything)', foreign.length === 0, JSON.stringify(foreign));
+  check('every event in the batch is one of the fourteen D-038/D-045/D-054 names (no $set, no $-anything)', foreign.length === 0, JSON.stringify(foreign));
   const urls = [];
   const walk = (o, k = '') => {
     if (o && typeof o === 'object') for (const [kk, v] of Object.entries(o)) walk(v, kk);

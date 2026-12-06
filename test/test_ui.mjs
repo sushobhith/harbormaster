@@ -89,10 +89,10 @@ check('new board: seed changed', s.seed !== before.seed);
 await load('#s=roundtrip&p=5&map=sea');
 const orig = await snap();
 await page.click('#copy');
-// clipboard may be unavailable on file:// — the app then shows the link on the button
+// clipboard may be unavailable on file:// — the app then shows the link in #copyFallback (D-057)
 const link = await page.evaluate(async () => {
   try { const t = await navigator.clipboard.readText(); if (t.includes('#s=')) return t; } catch (_) {}
-  const b = document.getElementById('copy').textContent;
+  const b = document.getElementById('copyFallback').textContent;
   return b.includes('#s=') ? b : location.href;
 });
 check('copy link: contains seed+players+map', link.includes('s=roundtrip') && link.includes('p=5') && link.includes('map=sea'), link);
@@ -109,7 +109,7 @@ const origNp = await snap();
 await page.click('#copy');
 const linkNp = await page.evaluate(async () => {
   try { const t = await navigator.clipboard.readText(); if (t.includes('#s=')) return t; } catch (_) {}
-  const b = document.getElementById('copy').textContent;
+  const b = document.getElementById('copyFallback').textContent;
   return b.includes('#s=') ? b : location.href;
 });
 check('copy link np=1: contains np=1', linkNp.includes('np=1'), linkNp);
@@ -131,7 +131,7 @@ const origBoard = await snap();
 await page.click('#copy');
 const linkBoard = await page.evaluate(async () => {
   try { const t = await navigator.clipboard.readText(); if (t.includes('#s=')) return t; } catch (_) {}
-  const b = document.getElementById('copy').textContent;
+  const b = document.getElementById('copyFallback').textContent;
   return b.includes('#s=') ? b : location.href;
 });
 check('copy link m=board: contains m=board', linkBoard.includes('m=board'), linkBoard);
@@ -153,7 +153,7 @@ await load('#s=cleanlink&p=4');
 await page.click('#copy');
 const linkClean = await page.evaluate(async () => {
   try { const t = await navigator.clipboard.readText(); if (t.includes('#s=')) return t; } catch (_) {}
-  const b = document.getElementById('copy').textContent;
+  const b = document.getElementById('copyFallback').textContent;
   return b.includes('#s=') ? b : location.href;
 });
 check('copy link plain: no np=1', !linkClean.includes('np=1'), linkClean);
@@ -165,7 +165,7 @@ const origTagged = await snap();
 await page.click('#copy');
 const linkTagged = await page.evaluate(async () => {
   try { const t = await navigator.clipboard.readText(); if (t.includes('#s=abc')) return t; } catch (_) {}
-  const b = document.getElementById('copy').textContent;
+  const b = document.getElementById('copyFallback').textContent;
   return b.includes('#s=') ? b : location.href;
 });
 check('TP-49 copied link has no "?"', !linkTagged.includes('?'), linkTagged);
@@ -362,7 +362,7 @@ const openPage = async (hash, date = FROZEN) => {
 };
 const readCopied = p => p.evaluate(async () => {
   try { const t = await navigator.clipboard.readText(); if (t.includes('#s=')) return t; } catch (_) {}
-  const b = document.getElementById('copy').textContent;
+  const b = document.getElementById('copyFallback').textContent;
   return b.includes('#s=') ? b : location.href;
 });
 
@@ -400,11 +400,13 @@ const todayBoardMode = await page.evaluate(() => {
   const t = document.getElementById('today');
   return {
     visible: !!t && getComputedStyle(t).display !== 'none',
-    tracks: getComputedStyle(document.querySelector('.row-sec')).gridTemplateColumns.trim().split(/\s+/).length,
+    tops: [...document.querySelectorAll('.row-sec .btn')].filter(b => getComputedStyle(b).display !== 'none')
+      .map(b => Math.round(b.getBoundingClientRect().top)),
   };
 });
 check('TP-41 #today visible in Board only', todayBoardMode.visible);
-check('TP-41 .row-sec has two columns in Board only', todayBoardMode.tracks === 2, `got ${todayBoardMode.tracks}`);
+check('TP-41/TP-54 .row-sec is one row of four in Board only',
+  todayBoardMode.tops.length === 4 && new Set(todayBoardMode.tops).size === 1, JSON.stringify(todayBoardMode.tops));
 
 // TP-42: same date + players + map => same board on two fresh pages; other players/map differ
 const openToday = async (hash, date = FROZEN) => {
@@ -558,25 +560,24 @@ check('TP-29 live #board SVG innerHTML unchanged after saveImg', immResult.board
 check('TP-29 observable state unchanged after saveImg (hash, seed, mode, map, cards, pressed)', immResult.stateUnchanged);
 check('TP-29 __hm.run(seed, players) identical before and after saveImg', immResult.runUnchanged);
 
-// T4/T5: grid layout in fair and board mode
+// T4/T5: one row of tiles in fair and board mode (D-050 replaced the 2-column grid)
 await load('#s=gridtest&p=4');
-const gridFair = await page.evaluate(() => ({
-  cols: getComputedStyle(document.querySelector('.row-sec')).gridTemplateColumns.trim().split(/\s+/).length,
-  printSpan: getComputedStyle(document.getElementById('print')).gridColumn,
-}));
-check('T4 .row-sec has 2 columns in fair mode', gridFair.cols === 2, `got ${gridFair.cols}`);
-check('T4 #print spans both columns in fair mode',
-  /1\s*\/\s*-1|span 2/.test(gridFair.printSpan), `got gridColumn=${gridFair.printSpan}`);
+const rowTops = () => page.evaluate(() => [...document.querySelectorAll('.row-sec .btn')]
+  .filter(b => getComputedStyle(b).display !== 'none').map(b => Math.round(b.getBoundingClientRect().top)));
+const gridFair = await rowTops();
+check('T4 .row-sec is one row of five in fair mode', gridFair.length === 5 && new Set(gridFair).size === 1, JSON.stringify(gridFair));
+const printW = await page.evaluate(() => ['copy', 'print'].map(id => Math.round(document.getElementById(id).getBoundingClientRect().width)));
+check('T4 #print is one tile wide in fair mode, not a full row', printW[0] === printW[1], JSON.stringify(printW));
 await page.click('#mode button[data-mode="board"]');
+const gridBoardTops = await rowTops();
 const gridBoard = await page.evaluate(() => ({
-  cols: getComputedStyle(document.querySelector('.row-sec')).gridTemplateColumns.trim().split(/\s+/).length,
   rerollHidden: document.getElementById('reroll').style.display === 'none',
   saveImgVisible: getComputedStyle(document.getElementById('saveImg')).display !== 'none',
   todayVisible: getComputedStyle(document.getElementById('today')).display !== 'none',
   copyVisible: getComputedStyle(document.getElementById('copy')).display !== 'none',
   printVisible: getComputedStyle(document.getElementById('print')).display !== 'none',
 }));
-check('T5 .row-sec has 2 columns in board mode (NOT 3)', gridBoard.cols === 2, `got ${gridBoard.cols}`);
+check('T5 .row-sec is one row of four in board mode', gridBoardTops.length === 4 && new Set(gridBoardTops).size === 1, JSON.stringify(gridBoardTops));
 check('T5 #reroll hidden in board mode', gridBoard.rerollHidden);
 check('T5 #saveImg visible in board mode', gridBoard.saveImgVisible);
 check('T5 #today visible in board mode', gridBoard.todayVisible);
@@ -586,10 +587,10 @@ const rowBoard = await page.evaluate(() => {
   const r = id => { const b = document.getElementById(id).getBoundingClientRect(); return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width) }; };
   return { today: r('today'), copy: r('copy'), saveImg: r('saveImg'), print: r('print') };
 });
-check('T5 Board only is a 2x2: Save image and Print share a row',
+check('T5 Board only: Save image and Print share the row',
   rowBoard.saveImg.y === rowBoard.print.y && rowBoard.print.x > rowBoard.saveImg.x,
   JSON.stringify(rowBoard));
-check('T5 Board only is a 2x2: Print is one cell wide, not a full row',
+check('T5 Board only: Print is one tile wide, not a full row',
   rowBoard.print.w === rowBoard.copy.w, JSON.stringify(rowBoard));
 
 // TP-28: the PNG is in the current theme, and the file name carries seed, players and map
@@ -670,7 +671,10 @@ const anaContext = async (override, route = 'stub') => {
 };
 const phReady = p => p.waitForFunction(() => window.__ph && window.__ph.init.length > 0, null, { timeout: 5000 }).then(() => true, () => false);
 const canon = o => JSON.stringify(Object.fromEntries(Object.entries(o || {}).sort(([x], [y]) => (x < y ? -1 : 1))));
-const phEvents = p => p.evaluate(() => (window.__ph ? window.__ph.events : []));
+// section_seen (D-054) fires on scroll and at load, so the per-click and per-load counts below leave it out;
+// TP-58 reads it with phAll.
+const phAll = p => p.evaluate(() => (window.__ph ? window.__ph.events : []));
+const phEvents = async p => (await phAll(p)).filter(e => e.n !== 'section_seen');
 const phOpen = async (p, hash) => {
   await p.goto(`file://${dir}/index.html${hash}`);
   await p.waitForFunction(hasBoard, null, { timeout: 5000 }).catch(() => {});
@@ -970,6 +974,253 @@ await load('#s=footer&p=4');
     popups.length === 0 || outbound.some(u => /forms\.gle|docs\.google\.com|tally\.so|example/.test(u)), JSON.stringify(outbound));
   check('TP-52 click context: zero page errors', a.errors.length === 0, a.errors.join(' | '));
   await a.c.close();
+}
+
+// --- 15. Step 3c tidy pass (TP-54, TP-55, TP-57, TP-60, TP-61; D-050..D-053, D-056, D-057) ---
+const shown = (p, sel) => p.evaluate(s => { const e = document.querySelector(s); return !!e && e.checkVisibility(); }, sel);
+const phone = async (hash, init) => {
+  const c = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['clipboard-read', 'clipboard-write'] });
+  if (init) await c.addInitScript(init);
+  const p = await c.newPage();
+  p.on('pageerror', e => check('no page errors (3c)', false, String(e)));
+  await p.goto(`file://${dir}/index.html${hash}`);
+  await p.waitForFunction(hasBoard);
+  return { c, p };
+};
+const waitLabel = (p, id, label) => p.waitForFunction(([i, l]) =>
+  document.getElementById(i).textContent === l, [id, label], { timeout: 12000 }).then(() => true, () => false);
+
+// TP-54 (D-050): one row of icon tiles
+{
+  const { c, p } = await phone('#s=tiles&p=4', () => { navigator.canShare = () => true; navigator.share = async () => {}; });
+  const tiles = () => p.evaluate(() => [...document.querySelectorAll('.row-sec .btn')]
+    .filter(b => getComputedStyle(b).display !== 'none').map(b => {
+      const r = b.getBoundingClientRect();
+      return { id: b.id, top: Math.round(r.top), w: r.width, h: r.height,
+        svgs: b.querySelectorAll(':scope > svg[aria-hidden="true"]').length, tl: b.querySelectorAll(':scope > .tl').length };
+    }));
+  let t = await tiles();
+  check('TP-54 fair: five tiles, order reroll,today,copy,saveImg,print',
+    JSON.stringify(t.map(x => x.id)) === JSON.stringify(['reroll', 'today', 'copy', 'saveImg', 'print']), JSON.stringify(t.map(x => x.id)));
+  check('TP-54 fair: the tiles share one top edge at 390px', new Set(t.map(x => x.top)).size === 1, JSON.stringify(t.map(x => x.top)));
+  check('TP-54 every tile is at least 44x44', t.every(x => x.w >= 44 && x.h >= 44), JSON.stringify(t.map(x => [x.w, x.h])));
+  check('TP-54 every tile holds one svg[aria-hidden] and one .tl', t.every(x => x.svgs === 1 && x.tl === 1), JSON.stringify(t));
+  check('TP-54 390px: no horizontal scroll', await p.evaluate(() => document.documentElement.scrollWidth <= 390));
+  await p.click('#copy .tl');
+  check('TP-54 #copy shows its feedback in the label', await waitLabel(p, 'copy', 'Copied ✓'));
+  check('TP-54 #copy: back to "Copy link" after the feedback', await waitLabel(p, 'copy', 'Copy link'));
+  check('TP-54 #copy: icon still there', await p.evaluate(() => !!document.querySelector('#copy > svg')));
+  await p.click('#saveImg svg');
+  check('TP-54 #saveImg: back to "Save image" after the export', await waitLabel(p, 'saveImg', 'Save image'));
+  check('TP-54 #saveImg: icon still there', await p.evaluate(() => !!document.querySelector('#saveImg > svg')));
+  await p.click('#mode button[data-mode="board"]');
+  t = await tiles();
+  check('TP-54 Board only: four tiles on one top edge',
+    t.length === 4 && new Set(t.map(x => x.top)).size === 1 && !t.some(x => x.id === 'reroll'), JSON.stringify(t.map(x => [x.id, x.top])));
+  await c.close();
+}
+
+// TP-55 (D-051): the fairness note is a closed <details>, headline as summary
+{
+  const { c, p } = await phone('#s=note&p=4');
+  const note = () => p.evaluate(() => {
+    const d = document.querySelector('#fairCard > details');
+    const s = d && d.querySelector(':scope > summary');
+    return { d: !!d, open: d ? d.open : null, fl: !!s && s.classList.contains('fl'),
+      h: s ? s.getBoundingClientRect().height : 0, detail: !!d && d.querySelector('small').checkVisibility() };
+  });
+  let n = await note();
+  check('TP-55 #fairCard holds a closed <details> whose summary is the .fl headline', n.d && n.open === false && n.fl, JSON.stringify(n));
+  check('TP-55 summary at least 44px tall', n.h >= 44, `got ${n.h}`);
+  check('TP-55 detail not rendered while closed', n.detail === false);
+  await p.click('#fairCard summary');
+  n = await note();
+  check('TP-55 a click opens it and renders the detail', n.open === true && n.detail === true, JSON.stringify(n));
+  await p.click('#reroll');
+  check('TP-55 still open after #reroll', (await note()).open === true);
+  await p.click('#newBoard');
+  check('TP-55 still open after #newBoard', (await note()).open === true);
+  await p.goto('about:blank');
+  await p.goto(`file://${dir}/index.html#s=note&p=4&a5=1`);
+  await p.waitForFunction(hasBoard);
+  check('TP-55 closed note: textContent still carries "All 5 resources each" / "roads fill the gaps"',
+    await p.evaluate(() => !document.querySelector('#fairCard details').open
+      && /All 5 resources each|roads fill the gaps/.test(document.getElementById('fairCard').textContent)));
+  await p.click('#mode button[data-mode="board"]');
+  check('TP-55 closed note in Board only: textContent still carries "snake draft … ±N"',
+    await p.evaluate(() => !document.querySelector('#fairCard details').open
+      && /snake draft.*±\d/s.test(document.getElementById('fairCard').textContent)));
+  await c.close();
+}
+
+// TP-57 (D-053): footer is the FAQ fold plus one line of links; setup text lives in the cheat sheet
+{
+  const norm = x => x.replace(/\s+/g, ' ').trim();
+  const SETUP_CLASSIC = 'Physical setup: lay tiles row by row as shown, tokens on top, robber on the desert. Ports are fixed to match the printed frame (photo-verified, both 4-player and 5-6 player) — rotate your frame so the port sequence lines up with the drawn board, then everything matches.';
+  const SETUP_SEA = 'Physical setup: assemble the Seafarers frame per the "Heading for New Shores" scenario diagram, then copy this board — the drawn shape, harbor positions, tile pools, and the two number-token sets all follow the official scenario; only the placement is balanced-random.';
+  const REDRAW = 'Re-draw spots keeps the board and only re-deals the starting settlements and roads.';
+  const { c, p } = await phone('#s=foot&p=4');
+  const f = await p.evaluate(() => {
+    const ft = document.querySelector('footer');
+    const outside = [...ft.childNodes].filter(n => !(n.nodeType === 1 && n.matches('details.fold'))).map(n => n.textContent).join('');
+    const line = ft.querySelector(':scope > p.links');
+    const lis = [...document.querySelectorAll('#methodCard > ul:first-of-type > li')];
+    return { kids: [...ft.children].map(e => e.tagName.toLowerCase() + (e.className ? '.' + e.className : '')),
+      outside, line: line ? line.textContent : null,
+      gh: !!(line && line.querySelector('a[href="https://github.com/sushobhith/harbormaster"]')),
+      fb: !!(line && line.querySelector('#feedback')),
+      last3: lis.slice(-3).map(l => ({ cls: l.className, t: l.textContent })) };
+  });
+  check('TP-57 footer children are the FAQ fold then the link line', JSON.stringify(f.kids) === JSON.stringify(['details.fold', 'p.links']), JSON.stringify(f.kids));
+  check('TP-57 footer text outside the fold is only the link line', norm(f.outside) === norm(f.line || 'x'), JSON.stringify(f.outside));
+  check('TP-57 link line holds the GitHub link and #feedback', f.gh && f.fb);
+  check('TP-57 cheat sheet ends with the classic setup paragraph, word for word',
+    f.last3[0] && f.last3[0].cls === 'classic-only' && norm(f.last3[0].t) === SETUP_CLASSIC, JSON.stringify(f.last3[0]));
+  check('TP-57 then the Seafarers setup paragraph, word for word',
+    f.last3[1] && f.last3[1].cls === 'sea-only' && norm(f.last3[1].t) === SETUP_SEA, JSON.stringify(f.last3[1]));
+  check('TP-57 then the Re-draw sentence, word for word', f.last3[2] && norm(f.last3[2].t) === REDRAW, JSON.stringify(f.last3[2]));
+  await p.click('#methodCard > summary');
+  const vis = () => p.evaluate(() => [...document.querySelectorAll('#methodCard > ul:first-of-type > li')].slice(-3).map(l => l.checkVisibility()));
+  check('TP-57 classic: classic setup shown, Seafarers setup hidden, Re-draw shown', JSON.stringify(await vis()) === '[true,false,true]', JSON.stringify(await vis()));
+  await p.click('#map button[data-map="sea"]');
+  check('TP-57 Seafarers: classic setup hidden, Seafarers setup shown, Re-draw shown', JSON.stringify(await vis()) === '[false,true,true]', JSON.stringify(await vis()));
+  await c.close();
+}
+
+// TP-60 (D-056): options above the players; player rows collapse on phones
+{
+  const { c, p } = await phone('#s=rows&p=4');
+  const rows = () => p.evaluate(() => [...document.querySelectorAll('#playerCards > .player')].map(d => ({
+    tag: d.tagName.toLowerCase(), pi: d.dataset.pi, open: d.open,
+    h: d.querySelector(':scope > summary')?.getBoundingClientRect().height ?? 0,
+    turn: d.querySelector(':scope > summary .turn')?.textContent ?? null,
+    name: !!d.querySelector(':scope > summary .head b'), pips: !!d.querySelector(':scope > summary .pips'),
+    spots: d.querySelector('.spots').checkVisibility() })));
+  const pos = await p.evaluate(() => ['.row-sec', '#options', '#playerCards'].map(s => document.querySelector(s).getBoundingClientRect().top));
+  check('TP-60 390px: .row-sec, then #options, then #playerCards', pos[0] < pos[1] && pos[1] < pos[2], JSON.stringify(pos));
+  let r = await rows();
+  check('TP-60 every .player is a closed <details> at 390px', r.length === 4 && r.every(x => x.tag === 'details' && x.open === false), JSON.stringify(r));
+  check('TP-60 summary at least 44px with turn numeral, name and .pips',
+    r.every((x, i) => x.h >= 44 && x.turn === String(i + 1) && x.name && x.pips), JSON.stringify(r));
+  check('TP-60 .spots not rendered while closed', r.every(x => !x.spots));
+  const pi = r[1].pi;
+  await p.click('#playerCards > .player:nth-child(2) > summary');
+  r = await rows();
+  check('TP-60 a click opens that row and renders its .spots', r[1].open && r[1].spots && !r[0].open, JSON.stringify(r));
+  const openByPi = async () => (await rows()).filter(x => x.open).map(x => x.pi);
+  await p.click('#reroll');
+  check('TP-60 the opened row (by player) stays open after #reroll', JSON.stringify(await openByPi()) === JSON.stringify([pi]), JSON.stringify(await openByPi()));
+  await p.click('#newBoard');
+  check('TP-60 ... and after #newBoard', JSON.stringify(await openByPi()) === JSON.stringify([pi]), JSON.stringify(await openByPi()));
+  await p.evaluate(() => dispatchEvent(new Event('beforeprint')));
+  check('TP-60 after beforeprint every row is open', (await rows()).every(x => x.open));
+  await p.evaluate(() => dispatchEvent(new Event('afterprint')));
+  await p.waitForTimeout(50);
+  check('TP-60 after afterprint each row is back', JSON.stringify(await openByPi()) === JSON.stringify([pi]), JSON.stringify(await openByPi()));
+  await p.click('#reroll');
+  check('TP-60 print did not record its opening as the visitor\'s choice', JSON.stringify(await openByPi()) === JSON.stringify([pi]), JSON.stringify(await openByPi()));
+  await p.click('#mode button[data-mode="board"]');
+  check('TP-60 Board only: .boardnote is not a <details>', await p.evaluate(() => {
+    const b = document.querySelector('#playerCards .boardnote'); return !!b && b.tagName !== 'DETAILS' && !b.closest('details'); }));
+  await c.close();
+  const d = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const q = await d.newPage();
+  await q.goto(`file://${dir}/index.html#s=rows&p=6`);
+  await q.waitForFunction(hasBoard);
+  const wide = await q.evaluate(() => [...document.querySelectorAll('#playerCards > .player')].map(x => x.open));
+  check('TP-60 1280px: all six rows open', wide.length === 6 && wide.every(Boolean), JSON.stringify(wide));
+  await q.click('#playerCards > .player:nth-child(1) > summary');
+  await q.click('#newBoard');
+  const wide2 = await q.evaluate(() => [...document.querySelectorAll('#playerCards > .player')].filter(x => !x.open).length);
+  check('TP-60 1280px: a row the visitor closed stays closed after #newBoard', wide2 === 1, `closed ${wide2}`);
+  await d.close();
+}
+
+// TP-61 (D-057): a failed clipboard write shows the link under the tiles; the classic cheat sheet has no Seafarers list
+{
+  const { c, p } = await phone('#s=fallback&p=5&map=sea', () => {
+    navigator.clipboard.writeText = () => Promise.reject(new Error('denied'));
+  });
+  const orig = await p.evaluate(() => document.getElementById('board').innerHTML);
+  check('TP-61 #copyFallback hidden at load', !(await shown(p, '#copyFallback')));
+  await p.click('#copy');
+  await p.waitForTimeout(100);
+  const st = await p.evaluate(() => ({ label: document.getElementById('copy').textContent,
+    fb: document.getElementById('copyFallback').textContent }));
+  check('TP-61 #copy still reads "Copy link" when the write fails', st.label === 'Copy link', st.label);
+  check('TP-61 #copyFallback visible', await shown(p, '#copyFallback'));
+  check('TP-61 #copyFallback text is the link', st.fb === `file://${dir}/index.html#s=fallback&p=5&map=sea`, st.fb);
+  const r = await c.newPage();
+  await r.goto(st.fb);
+  await r.waitForFunction(hasBoard);
+  check('TP-61 the fallback link reopens the identical board', await r.evaluate(() => document.getElementById('board').innerHTML) === orig);
+  await r.close();
+  await p.click('#reroll');
+  check('TP-61 #reroll keeps the fallback line', await shown(p, '#copyFallback'));
+  await p.click('#newBoard');
+  check('TP-61 hidden after #newBoard', !(await shown(p, '#copyFallback')));
+  await p.click('#copy');
+  await p.waitForTimeout(100);
+  await p.emulateMedia({ media: 'print' });
+  check('TP-61 hidden in print', await p.evaluate(() => getComputedStyle(document.getElementById('copyFallback')).display === 'none'));
+  await p.emulateMedia({ media: 'screen' });
+  await p.evaluate(() => { navigator.clipboard.writeText = async () => {}; });
+  await p.click('#copy');
+  await p.waitForTimeout(100);
+  check('TP-61 hidden again after a successful copy', !(await shown(p, '#copyFallback')));
+  await p.click('#map button[data-map="classic"]');
+  await p.click('#methodCard > summary');
+  check('TP-61 classic: the opened cheat sheet renders no .sea-only list',
+    await p.evaluate(() => [...document.querySelectorAll('#methodCard ul.sea-only')].every(u => !u.checkVisibility())));
+  await p.click('#map button[data-map="sea"]');
+  check('TP-61 Seafarers: the .sea-only list renders', await p.evaluate(() => [...document.querySelectorAll('#methodCard ul.sea-only')].some(u => u.checkVisibility())));
+  await c.close();
+}
+
+// TP-58 (D-054): section_seen, once per section per page load, analytics on only
+{
+  const a = await anaContext({ key: 'phc_test' });
+  await a.p.setViewportSize({ width: 390, height: 844 });
+  await phOpen(a.p, '#s=seen&p=4');
+  await a.p.waitForTimeout(300);
+  const seen = async () => (await phAll(a.p)).filter(e => e.n === 'section_seen');
+  let s0 = await seen();
+  check('TP-58 390px: no footer section_seen before scrolling', !s0.some(e => e.p.section === 'footer'), JSON.stringify(s0));
+  await a.p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await a.p.waitForTimeout(400);
+  let s1 = await seen();
+  for (const sec of ['cards', 'options', 'footer']) {
+    const ev = s1.filter(e => e.p.section === sec);
+    check(`TP-58 after scrolling to the bottom: section_seen ${sec} sent exactly once`, ev.length === 1, JSON.stringify(s1));
+    check(`TP-58 section_seen ${sec} props are {section, players, mode, map}`,
+      ev[0] && canon(ev[0].p) === canon({ section: sec, players: 4, mode: 'fair', map: 'classic' }), JSON.stringify(ev[0]));
+  }
+  for (let i = 0; i < 2; i++) {
+    await a.p.evaluate(() => window.scrollTo(0, 0)); await a.p.waitForTimeout(200);
+    await a.p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await a.p.waitForTimeout(200);
+  }
+  await a.p.click('#newBoard');
+  await a.p.waitForTimeout(200);
+  check('TP-58 scrolling up and down again (and a new board) sends nothing more', (await seen()).length === s1.length, JSON.stringify(await seen()));
+  check('TP-58 stub context: no page errors', a.errors.length === 0, a.errors.join(' | '));
+  await a.c.close();
+  const countIO = () => {
+    window.__ioCount = 0;
+    const Orig = window.IntersectionObserver;
+    window.IntersectionObserver = function (...args) { window.__ioCount++; return new Orig(...args); };
+  };
+  const off = await browser.newContext();
+  await off.addInitScript(countIO);
+  const op = await off.newPage();
+  await op.goto(`file://${dir}/index.html#s=seen&p=4`);
+  await op.waitForFunction(hasBoard);
+  check('TP-58 analytics off: no IntersectionObserver is created', await op.evaluate(() => window.__ioCount) === 0, String(await op.evaluate(() => window.__ioCount)));
+  await off.close();
+  const on = await anaContext({ key: 'phc_test' });
+  await on.c.addInitScript(countIO);
+  await phOpen(on.p, '#s=seen&p=4');
+  check('TP-58 analytics on: exactly one IntersectionObserver', await on.p.evaluate(() => window.__ioCount) === 1, String(await on.p.evaluate(() => window.__ioCount)));
+  await on.c.close();
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

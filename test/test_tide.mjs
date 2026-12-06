@@ -212,5 +212,52 @@ for (const scheme of ['dark', 'light']) {
   }
 }
 
+// ---------- Step 3c layout: TP-54 (tiles), TP-56 (legend), TP-60 (order, one hairline) at phone widths ----------
+for (const w of [390, 320]) {
+  for (const scheme of ['light', 'dark']) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: 844 }, colorScheme: scheme });
+    const page = await ctx.newPage();
+    await page.goto(url('#s=gamenite&p=4')); await ready(page);
+    const r = await page.evaluate(() => {
+      const tiles = [...document.querySelectorAll('.row-sec .btn')].map(b => {
+        const x = b.getBoundingClientRect(), t = b.querySelector('.tl').getBoundingClientRect();
+        return { top: Math.round(x.top), w: x.width, h: x.height, lblInside: t.left >= x.left - 0.5 && t.right <= x.right + 0.5 };
+      });
+      const rows = [...document.querySelectorAll('.legend > .lrow')].map(row => {
+        const l = row.querySelector(':scope > .lbl'), it = row.querySelector(':scope > .items');
+        const lr = l.getBoundingClientRect(), ir = it.getBoundingClientRect();
+        return { lbl: l.textContent.trim(), left: lr.right <= ir.left + 0.5, top: lr.top, bottom: ir.bottom };
+      });
+      const bw = (s, side) => parseFloat(getComputedStyle(document.querySelector(s))[`border${side}Width`]) || 0;
+      return { tiles, rows, sw: document.documentElement.scrollWidth,
+        rules: { optTop: bw('#options', 'Top'), optBottom: bw('#options', 'Bottom'), cardsTop: bw('#playerCards', 'Top'),
+          firstPlayerTop: bw('#playerCards > .player:first-child', 'Top'), lastPlayerBottom: bw('#playerCards > .player:last-child', 'Bottom'),
+          legendTop: bw('.legend', 'Top') } };
+    });
+    const tag = `${w}px ${scheme}`;
+    check(r.tiles.length === 5 && new Set(r.tiles.map(t => t.top)).size === 1, `TP-54 ${tag}: five tiles on one top edge (${r.tiles.map(t => t.top)})`);
+    check(r.tiles.every(t => t.w >= 44 && t.h >= 44), `TP-54 ${tag}: every tile >= 44x44 (${r.tiles.map(t => `${t.w.toFixed(0)}x${t.h.toFixed(0)}`)})`);
+    check(r.tiles.every(t => t.lblInside), `TP-54 ${tag}: every label inside its tile`);
+    check(r.sw <= w, `TP-54 ${tag}: no horizontal scroll (scrollWidth ${r.sw})`);
+    check(JSON.stringify(r.rows.map(x => x.lbl)) === '["Terrain","Ports","Tokens"]', `TP-56 ${tag}: three .lrow labelled Terrain, Ports, Tokens (${r.rows.map(x => x.lbl)})`);
+    check(r.rows.every(x => x.left), `TP-56 ${tag}: each label left of its items`);
+    check(r.rows.every((x, i) => i === 0 || x.top >= r.rows[i - 1].bottom - 0.5), `TP-56 ${tag}: no two labels on one line (each row starts below the previous one)`);
+    const ru = r.rules;
+    check(ru.optTop === 1 && ru.optBottom === 0 && ru.cardsTop === 0 && ru.firstPlayerTop === 1,
+      `TP-60 ${tag}: one hairline between tiles and options and one between options and the first player (${JSON.stringify(ru)})`);
+    check(ru.lastPlayerBottom === 1 && ru.legendTop === 0, `TP-60 ${tag}: one hairline between the last player and the legend`);
+    await ctx.close();
+  }
+}
+{
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await page.goto(url('#s=gamenite&p=4')); await ready(page);
+  const sea = () => page.evaluate(() => [...document.querySelectorAll('.legend .sea-only')].map(e => e.checkVisibility()));
+  check((await sea()).every(v => !v), 'TP-56 classic: legend .sea-only items hidden');
+  await page.click('#map button[data-map="sea"]');
+  check((await sea()).every(v => v), 'TP-56 Seafarers: legend .sea-only items shown');
+  await page.close();
+}
+
 await browser.close();
 process.exit(process.exitCode || 0);
