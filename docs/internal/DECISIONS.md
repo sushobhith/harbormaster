@@ -880,8 +880,8 @@ reversal is a new entry that names the old one. Founder calls are marked.
   Step 4 gate counts whether a single tip arrived; a spike that lands on a page with no tip link
   cannot answer that. The first r/Catan post drew 18K views.
 - **Alternatives rejected:** posting now and adding the link later (the spike would be spent).
-- **Open, not decided here:** the Step 2.4 finding that CATAN's IP guidelines call indirect income
-  commercial exploitation, which puts the tip link itself in question, and the three open
-  proof-of-payment issues (#12/#13/#14). Both are the founder's to settle before 1.4 ships.
+- **Amended 2026-12-06 (founder):** the CATAN IP question raised by the Step 2.4 research is settled:
+  the tip link goes ahead. Still open and the founder's before 1.4 ships: the three proof-of-payment
+  issues (#12/#13/#14).
 - **Affects:** ROADMAP Step 2.5 and Current State; the vault drafts file.
 

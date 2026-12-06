@@ -7,32 +7,30 @@ in `DECISIONS.md`; test ids in `TEST_PLAN.md`. Architecture is `CLAUDE.md` at th
 The project is a weekend side project and a Koduo dogfood repo. It does not compete with Koduo for
 weekday time (vault `ACTION_BOARD.md`).
 
-## Current State (Last Updated: 2026-12-05)
+## Current State (Last Updated: 2026-12-06)
 
 <!-- Now = the single current focus. Per-step detail lives in that step's Status line, never here. -->
 
-- **Now:** **2.5 page work live 2026-12-06** (commits `bdb8935`..`eca8689`, deploy `harbormaster-2fbs79xrx`,
-  old host aliased, `verify_live` 10/10, TP-30 green, live page carries `#feedback` and "Any tracking?";
-  pushed 2026-12-06). **The posts are held until the tip link (1.4) is live (D-048, founder 2026-12-06); next build is 1.4.** r/Catan rules read from the founder's screenshot: promotion is allowed if the affiliation is stated. Search Console: sushobhith@gmail.com added to the `harbormaster.fyi` property by the founder 2026-12-06. **2.6 read 2026-12-06, and it explains the US drop:** see the Search Console
-  block below. BGG rules read: self-promotion is allowed only as a single thread in the Press Releases
-  forum, and AI-written text must be a small, labelled part of a post, so the founder rewrites the draft
-  in their own words. Built
-  2026-12-05 late evening: D-042..D-047 written first. Copy link no longer carries the query string (D-042);
-  tagged links `https://harbormaster.fyi/?utm_source=reddit` and `?utm_source=bgg` need no code, the real
-  library puts `utm_source` on `page_open` (D-043, TP-50 live 27/27); sixth FAQ entry "Any tracking?"
-  with its JSON-LD pair (D-044); feedback link `#feedback` to the founder's Google Form with a thirteenth
-  event `feedback_click` (D-045, closes 1.6 once live); `scripts/read_analytics.sh` reads the numbers
-  (D-046). `npm test` green from the landed tree: golden identical, ui 343/343, assets 48, tide, page,
-  balance 100 seeds; previews re-rendered. Post drafts (two variants each) are in the vault at
-  `writing/2026-12-05-harbormaster-rcatan-bgg-posts.md`; **the r/Catan and BGG rules are unread** (both
-  sites refused an automated read), the founder reads them before posting. **2.6 is still open**: the
-  Search Console property is under the padfootsush account and this machine's Chrome is signed in to
-  another one. Known and accepted: a link shared from the phone's own share sheet (not the Copy link
-  button) still carries `?utm_source=`, so some friends of Reddit arrivals will be counted as Reddit
-  (D-042). Next: founder says commit and deploy, reads the two rule pages, posts, and reads Search
-  Console. Out of scope until a week of data: the PostHog reverse proxy (add only if `page_open` is
-  under about 80% of Vercel page views).
-- **Earlier today:** **1.2 live 2026-12-05** (`harbormaster-3wb2q5gxa`, commits `51302cb`..`251b2c9`, old host aliased,
+- **Now:** **Next build is 1.4, the tip link; the posts (2.5) follow it (D-048).** The founder settled the
+  CATAN IP question on 2026-12-06: the tip link goes ahead. Still the founder's before 1.4 ships: the three
+  proof-of-payment issues (#12/#13/#14). Everything else the posts need is live as of 2026-12-06 (commits
+  `bdb8935`..`eca8689`, deploy `harbormaster-2fbs79xrx`, old host aliased, `verify_live` 10/10, TP-30 green,
+  pushed, CI green): Copy link no longer carries the query string (D-042); tagged links
+  `https://harbormaster.fyi/?utm_source=reddit` and `?utm_source=bgg` need no code, the real library puts
+  `utm_source` on `page_open` (D-043, TP-50 live 27/27); sixth FAQ entry "Any tracking?" with its JSON-LD
+  pair (D-044); feedback link `#feedback` to the founder's Google Form with a thirteenth event
+  `feedback_click` (D-045, 1.6 is live); `scripts/read_analytics.sh` reads the numbers (D-046). `npm test`
+  green (ui 343/343). **A real visitor is recorded:** the founder's iPhone session of 2026-12-06 08:17 UTC is
+  in PostHog (Mobile Safari, iOS); events took a few minutes to appear, so a read straight after a visit can
+  come back empty. Community rules, both read 2026-12-06: r/Catan allows promotion if the affiliation is
+  stated; BGG allows self-promotion only as a single thread in the Press Releases forum, and AI-written text
+  must be a small, labelled part of a post, so the founder rewrites the draft in their own words. Post drafts
+  are in the vault at `writing/2026-12-05-harbormaster-rcatan-bgg-posts.md`. Search Console (2.6) read
+  2026-12-06, block below; the Change of Address from the old host is still to file (founder). Known and
+  accepted: a link shared from the phone's own share sheet (not the Copy link button) still carries
+  `?utm_source=`, so some friends of Reddit arrivals will be counted as Reddit (D-042). Deferred until a week
+  of data: the PostHog reverse proxy (add only if `page_open` is under about 80% of Vercel page views).
+- **Earlier (2026-12-05):** **1.2 live 2026-12-05** (`harbormaster-3wb2q5gxa`, commits `51302cb`..`251b2c9`, old host aliased,
   `verify_live` 10/10, TP-30 green; the live page carries the key and the US loader, D-041). Cookieless
   tracking switched on in the PostHog project (792687) by the founder the same evening. **Confirmed end to end 2026-12-05 15:06 UTC:** four events sent
   from the live page by a scripted browser (`page_open`, `board_new`, `players_set`, `theme_toggle`) are
@@ -50,7 +48,7 @@ weekday time (vault `ACTION_BOARD.md`).
   founder's session on the branch** (`f916bb5`, ~15:35 IST: 224/224 ui, new checks proven red first, og +
   demo re-rendered, CLAUDE.md entry). CI green, **merged by the founder 2026-10-29 ~15:50 IST** (`06c097b`). **Deployed 2026-10-29 ~16:00 IST** (`harbormaster-7hakzo08k`, old host
   aliased, `verify_live` 10/10, live page serves `#saveImg`, sitemap lastmod 2026-10-29). iOS Safari share-sheet untested. **1.5 is the first Step 1 task complete.** 1.1 to 1.4 not yet posted. Still open from Step 2: pay @bbyy21's $25 credit and the Reddit reply.
-- **Next:** Step 1 (five parallel Koduo tasks) and the remaining Step 2 founder ops run together.
+- **Next:** 1.4 (tip link), then the posts (2.5). 1.1 and 1.3 stay Koduo drafts; the remaining Step 2 founder ops run alongside.
   Step 4 gate reads the analytics against the 2026-10-26 baseline on **2026-12-25**.
 - **Search Console (2.6, read 2026-12-06 from the founder's browser; last 28 days against the previous 28):**
   `harbormaster.fyi` (Domain property, padfootsush account): clicks 2 (was 0), impressions 94 (was 15),
@@ -63,13 +61,22 @@ weekday time (vault `ACTION_BOARD.md`).
   board", "most fair catan board", "catan fair board (generator)". **Reading:** both hosts together
   fell from 213 impressions and 9 clicks to 95 and 2. The old host dropped out of Google after the
   redirect, and the new host has so far inherited only the brand queries, not the "fair catan board"
-  ones. That is a search-ranking loss from the domain move, not fewer direct visits. Next: put both
+  ones. That is a search-ranking loss from the domain move, not fewer direct visits. It does not explain the December drop in visitors: Google sent about 10 visitors a month before and after, and the loss dates from the late-October move while visits rose through November (see Traffic watch). Next: put both
   properties under one account and file a Change of Address from the old host to the new one (founder,
   steps given 2026-12-06), then read again at the gate.
-- **Traffic watch (founder's read of Vercel Analytics, 2026-12-05):** US visitors fell from 26 in the week
-  of 24 Nov to 2 in 1 to 5 Dec. The tracking tag is still served (`/_vercel/insights/script.js` is in the
-  live page, checked 2026-12-05), so this is not a measurement gap. Cause unknown; Step 2.6 (Search
-  Console read) is the next thing that can explain it.
+- **Traffic watch (Vercel Analytics, 2026-11-06 to 2026-12-06, read 2026-12-06 via `vercel api` with
+  `filter=`):** visitors fell from about 9 a day in November to 1 to 5 a day from 1 Dec. Nothing on the site
+  changed (no deploy between 2026-10-29 and 2026-12-05; the tracking tag is served). The fall has three parts.
+  (1) **A US Windows desktop stream ended.** 40 of the month's 81 US visitors were Windows desktop (Chrome 21,
+  Edge 19), one page each, no referrer, 1 to 4 every day from 6 to 25 Nov across all hours and weekdays, last
+  seen 28 Nov. The October baseline had only 29 desktop visitors from all countries, so this stream began
+  after the domain move and the Search Console and Bing submissions. Probably automated (confidence
+  moderate; the Hobby plan shows no IP or user agent, so the source is unknown). US phone visitors were 35
+  for the month, not 81. (2) **A Thanksgiving-week bump on US phones ended:** 15 in 24 to 30 Nov against
+  about 1 a day before, 2 in 1 to 6 Dec. (3) **Phones outside the US fell** from about 4.6 a day to about 2
+  from 1 Dec, as small repeat groups went quiet (Germany 23 visitors and 51 views over 13 days, last seen
+  28 Nov; Maldives 12; Korea daily until 11 Nov). Six days is too short to call that a trend. Search is not
+  the cause (see the Search Console block).
 - **Baseline numbers (D-015, Vercel Analytics, 30 days 2026-09-26 to 2026-10-26, read 2026-10-26
   via `vercel api`):** 185 visitors / 254 views, 84% mobile (156 of 185). Countries: IN 68 (37%),
   US 36, CA 30, KR 14, GB 6, ES 6, AU 5, DE 4; 63% of visitors outside India. Referrers: almost all
@@ -116,7 +123,7 @@ plan step is what turns it into a spec; the TP ids in `TEST_PLAN.md` are what th
   the library's own `$set` event). `npm test` green from the landed tree: golden identical, ui 306/306,
   tide, page, balance 100 seeds, assets after re-rendering the previews; TP-48 20/20 against the real
   `array.js`. Key set and deployed the same evening (see Now). 1.6
-  (feedback link) added, not drafted.
+  (feedback link) live 2026-12-06 (D-045).
 
 ## Step 2 — Founder ops and research, same fortnight
 Nothing here is code. Order is by what unblocks the most.
