@@ -295,8 +295,10 @@ Read-only HogQL; the key comes from `~/.config/harbormaster/posthog_personal_key
   `rel="noopener"` on each; click handlers only call `track("tip_click",{place})` with `place`
   `top | action | footer`, no `preventDefault`; they work with analytics off. No widget, no platform script.
 - **`#tipLinkTop`** (D-060): header, immediately left of `#theme`, a 44px round outline link with the
-  same border as `#theme` (10px between them), a 22px outline cup with a `$` drawn as paths where the
-  steam would be, `aria-label` and `title` `Buy me a coffee`, no visible text. Hidden in print.
+  same border as `#theme` (10px between them), a 22px outline mug (`path.mug`) with a `$` drawn as
+  paths (`g.usd`) centred on its body, `aria-label` and `title` `Buy me a coffee`, no visible text.
+  Hidden in print. `test_tide` pins the `$` from `getBBox()`: centre within 0.3 viewBox units of the
+  body's, inset >= 1.5 units on every side (founder's call on drawing (b)).
 - **`#tipLink` and `#tipLinkFoot`** read `Buy me a coffee` with a 16px outline cup (`svg.cup[aria-hidden]`)
   before the text.
 - **`#tipLink`** sits in `<p id="tipLine" hidden>` under the action tiles, above `#options` (phone

@@ -320,5 +320,24 @@ for (const w of [390, 320]) {
   }
 }
 
+// ---------- D-060: the $ sits in the middle of the mug body with even clearance (viewBox units) ----------
+{
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await page.goto(url('#s=gamenite&p=4')); await ready(page);
+  const g = await page.evaluate(() => {
+    const m = document.querySelector('#tipLinkTop svg .mug'), u = document.querySelector('#tipLinkTop svg .usd');
+    if (!m || !u) return null;
+    const a = m.getBBox(), b = u.getBBox();
+    return { dx: (b.x + b.width / 2) - (a.x + a.width / 2), dy: (b.y + b.height / 2) - (a.y + a.height / 2),
+      l: b.x - a.x, r: a.x + a.width - b.x - b.width, t: b.y - a.y, b: a.y + a.height - b.y - b.height };
+  });
+  check(!!g, 'D-060 #tipLinkTop icon has a .mug body and a .usd group');
+  if (g) {
+    check(Math.abs(g.dx) <= 0.3 && Math.abs(g.dy) <= 0.3, `D-060 $ centred on the mug body within 0.3 units (dx ${g.dx.toFixed(3)}, dy ${g.dy.toFixed(3)})`);
+    check(Math.min(g.l, g.r, g.t, g.b) >= 1.5, `D-060 $ inset from the mug body by >= 1.5 units on every side (l ${g.l.toFixed(2)}, r ${g.r.toFixed(2)}, t ${g.t.toFixed(2)}, b ${g.b.toFixed(2)})`);
+  }
+  await page.close();
+}
+
 await browser.close();
 process.exit(process.exitCode || 0);
