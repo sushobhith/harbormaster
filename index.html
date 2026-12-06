@@ -139,11 +139,12 @@
   #fairCard{order:3}
   .row-new{order:4}
   .row-sec{order:5}
-  #playerCards{order:6}
-  #options{order:7}
-  .legend{order:8}
-  #methodCard{order:9}
-  footer{order:10}
+  #copyFallback{order:6}
+  #options{order:7}   /* D-056: options above the turn order */
+  #playerCards{order:8}
+  .legend{order:9}
+  #methodCard{order:10}
+  footer{order:11}
 
   .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem}
   .row-mp .seg#map{flex:1 1 auto}
@@ -160,9 +161,18 @@
   .btn.primary{background:var(--accent);color:var(--on-accent);width:100%;min-height:54px;
     font-size:1.02rem;border-radius:12px}
   .btn:active{transform:translateY(1px)}
-  .row-sec{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
-  .row-sec .btn{min-width:0;padding-inline:.3rem;white-space:nowrap}
-  body[data-mode="fair"] .row-sec #print{grid-column:1 / -1} /* 5 buttons: Print takes the last row alone; Board only has 4 and stays 2x2 */
+  /* secondary actions: one row of icon tiles (D-050); hidden #reroll takes no column, so Board only has 4 */
+  .row-sec{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;align-items:stretch}
+  .row-sec .btn{min-width:44px;min-height:58px;padding:.45rem .15rem .4rem;
+    display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;
+    color:var(--ink)}
+  .row-sec .btn svg{width:20px;height:20px;flex:none}
+  .row-sec .tl{font-size:11px;font-weight:600;line-height:1.2;letter-spacing:.01em;
+    text-align:center;max-width:100%;overflow-wrap:anywhere}
+  .row-sec .btn[aria-pressed="true"]{color:var(--accent)}
+  /* D-057: the link, selectable, when the clipboard write fails */
+  #copyFallback{margin:-.35rem 0 0;color:var(--muted);font-size:.78rem;line-height:1.45;text-align:center;
+    overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
   .chipbtn{border:1px solid var(--line);border-radius:99px;min-height:40px;padding:.35rem .85rem;
     font-weight:600}
   .chipbtn[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
@@ -184,14 +194,35 @@
     font-size:.8rem;font-weight:500;letter-spacing:.04em}
   .fair .fl::before,.fair .fl::after{content:"";flex:1;height:1px;background:var(--line)}
   .fair .fl .warn{color:var(--ink);font-weight:600}
+  /* D-051: the headline is the summary, the detail opens on tap */
+  .fair details>summary.fl{list-style:none;cursor:pointer;min-height:44px;border-radius:8px}
+  .fair details>summary.fl::-webkit-details-marker{display:none}
+  .fair .fl .flt{flex:0 1 auto;min-width:0;text-wrap:balance}
+  .fair .fl .chev{width:12px;height:12px;margin-left:6px;vertical-align:-1px;transition:transform .15s ease}
+  .fair details[open]>summary .chev{transform:rotate(180deg)}
   .fair small{display:block;color:var(--muted);font-size:.75rem;margin-top:.3rem}
+  .fair details small{margin-top:0;padding-bottom:.2rem}
   .fair small b{color:var(--ink)}
 
   .card{min-width:0}
   #playerCards{display:flex;flex-direction:column}
-  .player{display:flex;flex-direction:column;gap:.4rem;padding:.7rem 0;border-bottom:1px solid var(--line)}
+  .player{display:block;border-bottom:1px solid var(--line)}
   .player:first-child{border-top:1px solid var(--line)}
+  /* D-056: each turn-order row is a <details>; the summary is the head row + bar */
+  .player>summary{list-style:none;cursor:pointer;display:flex;flex-direction:column;justify-content:center;
+    gap:.45rem;min-height:52px;padding:.6rem 0}
+  .player>summary::-webkit-details-marker{display:none}
+  .player>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
   .player .head{display:flex;align-items:center;gap:.55rem}
+  .player .turn{width:1.1em;color:var(--muted);font-weight:600;font-size:.85rem;
+    font-variant-numeric:tabular-nums;text-align:left}
+  .player .chev{width:12px;height:12px;flex:none;color:var(--muted);margin-left:.15rem;transition:transform .15s ease}
+  .player[open]>summary .chev{transform:rotate(180deg)}
+  /* the turn numeral hangs in the margin: bar and body start under the swatch */
+  .player>summary .bar,.player .spots,.player .covers{margin-left:calc(1.1*.85rem + .55rem)}
+  .player .spots{margin-top:.05rem;margin-bottom:.45rem}
+  .player .covers{padding-bottom:.75rem;text-wrap:pretty}
+  .player .covers .nobr{white-space:nowrap} /* D-057: the turn clause never splits into an orphan */
   .swatch{width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 1px var(--ring)}
   .player .head b{font-size:.95rem}
   .player .head .pips{margin-left:auto;font-weight:700}
@@ -210,12 +241,15 @@
   .dot{width:9px;height:9px;border-radius:50%;display:inline-block}
   .covers{font-size:.8rem;color:var(--muted)}
   .covers b{color:var(--ink)}
-  .boardnote{padding:.7rem 0;border-bottom:1px solid var(--line)}
+  .boardnote{padding:.7rem 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
   .boardnote ul{margin:.45rem 0 0;padding-left:1.1rem;display:flex;flex-direction:column;
     gap:.3rem;font-size:.85rem;color:var(--muted)}
 
-  .legend{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .9rem;
-    font-size:.8rem;color:var(--muted)}
+  /* D-052: three rows, label column then items */
+  .legend{display:flex;flex-direction:column;gap:.35rem;font-size:.8rem;color:var(--muted)}
+  .legend .lrow{display:grid;grid-template-columns:4.6rem minmax(0,1fr);align-items:baseline}
+  .legend .lrow>.items{display:flex;flex-wrap:wrap;gap:.2rem .9rem}
+  .legend .lrow>.lbl{line-height:1.5}
   .legend .dot{width:10px;height:10px;margin-right:.15rem;vertical-align:-1px}
   .legend .ring{display:inline-block;width:11px;height:11px;border-radius:50%;
     border:2.5px solid var(--wood);background:var(--tok);vertical-align:-1px;margin-right:.15rem}
@@ -230,9 +264,14 @@
   .method ul{margin:.35rem 0 .8rem;padding-left:1.1rem;display:flex;
     flex-direction:column;gap:.28rem}
   .method ul:last-child{margin-bottom:0}
-  footer{color:var(--muted);font-size:.8rem;max-width:70ch}
+  .method ul.sea-only{display:none}  /* D-057: .method ul outranked .sea-only */
+  body[data-map="sea"] .method ul.sea-only{display:flex}
+  footer{color:var(--muted);font-size:.8rem}
+  footer .fold p{max-width:70ch}
   footer a{color:var(--accent)}
-  footer .fold{margin-top:.8rem}
+  footer .links{margin:.9rem 0 0}
+  footer .links .sep{margin:0 .45rem;color:var(--muted)}
+  footer .links .nw{display:inline-block}
 
   /* desktop (D-022): board left, everything else right */
   @media (min-width:900px){
@@ -257,7 +296,10 @@
       --p1:#c8432f; --p2:#2f62b0; --p3:#ffffff; --p4:#e08a2c; --p5:#3f8a4a; --p6:#8a5a3b;
     }
     *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-    .toolbar,#theme,#methodCard,footer,footer .fold{display:none!important}
+    .toolbar,#theme,#methodCard,footer,footer .fold,#copyFallback{display:none!important}
+    /* D-056: every player row (and the fairness detail) printed open; beforeprint opens the rows too */
+    .player::details-content,#fairCard details::details-content{content-visibility:visible;display:contents}
+    .chev{display:none}
     .page{padding:0;max-width:100%}
     header{padding-bottom:.3rem}
     main{display:block}
@@ -294,20 +336,23 @@ try{var t=localStorage.getItem("hm-theme");
   <div class="colL">
     <div class="boardwrap"><svg id="board" role="img" aria-label="Generated Catan board"></svg></div>
     <div class="legend">
-      <span class="lbl">Terrain</span>
-      <span><span class="dot" style="background:var(--wood)"></span> Wood · forest</span>
-      <span><span class="dot" style="background:var(--brick)"></span> Brick · hills</span>
-      <span><span class="dot" style="background:var(--wheat)"></span> Wheat · fields</span>
-      <span><span class="dot" style="background:var(--sheep)"></span> Sheep · pasture</span>
-      <span><span class="dot" style="background:var(--ore)"></span> Ore · mountains</span>
-      <span><span class="dot" style="background:var(--desert)"></span> Desert</span>
-      <span class="sea-only"><span class="dot" style="background:var(--gold)"></span> Gold · pick any resource</span>
-      <span class="sea-only"><span class="dot" style="background:var(--seahex)"></span> Sea</span>
-      <span class="lbl">Ports</span>
-      <span><i class="ring any"></i> 3:1 any resource</span>
-      <span><i class="ring" style="border-color:var(--wood)"></i> 2:1 · ring colour = its resource</span>
-      <span class="lbl">Tokens</span>
-      <span><b class="tokpill">6 / 8</b> roll most often</span>
+      <div class="lrow"><span class="lbl">Terrain</span><span class="items">
+        <span><span class="dot" style="background:var(--wood)"></span> Wood · forest</span>
+        <span><span class="dot" style="background:var(--brick)"></span> Brick · hills</span>
+        <span><span class="dot" style="background:var(--wheat)"></span> Wheat · fields</span>
+        <span><span class="dot" style="background:var(--sheep)"></span> Sheep · pasture</span>
+        <span><span class="dot" style="background:var(--ore)"></span> Ore · mountains</span>
+        <span><span class="dot" style="background:var(--desert)"></span> Desert</span>
+        <span class="sea-only"><span class="dot" style="background:var(--gold)"></span> Gold · pick any resource</span>
+        <span class="sea-only"><span class="dot" style="background:var(--seahex)"></span> Sea</span>
+      </span></div>
+      <div class="lrow"><span class="lbl">Ports</span><span class="items">
+        <span><i class="ring any"></i> 3:1 any resource</span>
+        <span><i class="ring" style="border-color:var(--wood)"></i> 2:1 · ring colour = its resource</span>
+      </span></div>
+      <div class="lrow"><span class="lbl">Tokens</span><span class="items">
+        <span><b class="tokpill">6 / 8</b> roll most often</span>
+      </span></div>
     </div>
     <details class="fold method" id="methodCard">
       <summary>Cheat sheet</summary>
@@ -323,6 +368,13 @@ try{var t=localStorage.getItem("hm-theme");
           0 or 1 = even game. Above 2 → hit Re-draw.</li>
         <li><b>Weakest start plays first.</b> Order is on each card.</li>
         <li><b>Today's board</b> = the same board for everyone, every day, for your player count. Share the link.</li>
+        <li class="classic-only">Physical setup: lay tiles row by row as shown, tokens on top, robber on the desert.
+Ports are fixed to match the printed frame (photo-verified, both 4-player and 5-6 player) —
+rotate your frame so the port sequence lines up with the drawn board, then everything matches.</li>
+        <li class="sea-only">Physical setup: assemble the Seafarers frame per the "Heading for New Shores" scenario
+diagram, then copy this board — the drawn shape, harbor positions, tile pools, and the two
+number-token sets all follow the official scenario; only the placement is balanced-random.</li>
+        <li>Re-draw spots keeps the board and only re-deals the starting settlements and roads.</li>
       </ul>
       <b>Built-in rules</b>
       <ul>
@@ -350,16 +402,7 @@ try{var t=localStorage.getItem("hm-theme");
           it on an island hills hex. Pirate starts on the marked sea hex.</li>
       </ul>
     </details>
-<footer><span class="classic-only">Physical setup: lay tiles row by row as shown, tokens on top, robber on the desert.
-Ports are fixed to match the printed frame (photo-verified, both 4-player and 5-6 player) —
-rotate your frame so the port sequence lines up with the drawn board, then everything matches.</span>
-<span class="sea-only">Physical setup: assemble the Seafarers frame per the "Heading for New Shores" scenario
-diagram, then copy this board — the drawn shape, harbor positions, tile pools, and the two
-number-token sets all follow the official scenario; only the placement is balanced-random.</span>
-Re-draw spots keeps the board and only re-deals the starting settlements and roads.
-Free and open source — <a href="https://github.com/sushobhith/harbormaster" target="_blank" rel="noopener">view the code on GitHub</a>.
-What's missing? <a id="feedback" href="https://docs.google.com/forms/d/e/1FAIpQLSf1b5SXkBGBQyA-Sbbn0dAIbBtIDJbfA1qyxTvQyVbnrkttrA/viewform" target="_blank" rel="noopener">Tell me.</a>
-<details class="fold"><summary>FAQ</summary>
+<footer><details class="fold"><summary>FAQ</summary>
 <p><b>How is this different from other Catan board generators?</b> Others balance the board.
 Harbormaster also deals each player two starting settlements, two roads, and a turn order,
 matched so the start-value gap is at most 1–2 pips. Prefer drafting? Board-only mode keeps
@@ -372,7 +415,8 @@ sees the identical setup, settlements included.</p>
 <p><b>What is Today's board?</b> One shared board a day. Everyone who taps Today's board on the same day, with the same player count and map, gets the same board and the same fair starting settlements. Copy the link to play the same board as your friends.</p>
 <p><b>Is it free?</b> Free, no signup, open source. One HTML file, runs entirely in your browser.</p>
 <p><b>Any tracking?</b> No cookies, no accounts, no ads. Just anonymous counts so I know what gets used.</p>
-</details></footer>
+</details>
+<p class="links"><span class="nw">Free and open source — <a href="https://github.com/sushobhith/harbormaster" target="_blank" rel="noopener">view the code on GitHub</a>.</span><span class="sep" aria-hidden="true">·</span><span class="nw">What's missing? <a id="feedback" href="https://docs.google.com/forms/d/e/1FAIpQLSf1b5SXkBGBQyA-Sbbn0dAIbBtIDJbfA1qyxTvQyVbnrkttrA/viewform" target="_blank" rel="noopener">Tell me.</a></span></p></footer>
   </div>
   <div class="colR">
     <div class="toolbar row-mp">
@@ -388,12 +432,14 @@ sees the identical setup, settlements included.</p>
     <div class="card fair" id="fairCard"></div>
     <div class="toolbar row-new"><button class="btn primary" id="newBoard">New board</button></div>
     <div class="toolbar row-sec">
-      <button class="btn" id="reroll">Re-draw spots</button>
-      <button class="btn" id="today" aria-pressed="false">Today's board</button>
-      <button class="btn" id="copy">Copy link</button>
-      <button class="btn" id="saveImg">Save image</button>
-      <button class="btn" id="print">Print</button>
+      <!-- D-050: icon above label; no whitespace inside the buttons so textContent reads as the label -->
+      <button class="btn" id="reroll"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 10.5A7.8 7.8 0 0 0 5.6 7.2"/><path d="M5 3.8v3.9h3.9"/><path d="M4.5 13.5a7.8 7.8 0 0 0 13.9 3.3"/><path d="M19 20.2v-3.9h-3.9"/></svg><span class="tl">Re-draw spots</span></button>
+      <button class="btn" id="today" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M11.2 15.2h1.6"/></svg><span class="tl">Today's board</span></button>
+      <button class="btn" id="copy"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.2 13.8a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1.3 1.3"/><path d="M13.8 10.2a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1.3-1.3"/></svg><span class="tl">Copy link</span></button>
+      <button class="btn" id="saveImg"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M7.5 10.2 12 14.6l4.5-4.4"/><path d="M4 15.5v2.8a2.2 2.2 0 0 0 2.2 2.2h11.6a2.2 2.2 0 0 0 2.2-2.2v-2.8"/></svg><span class="tl">Save image</span></button>
+      <button class="btn" id="print"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8.5V3.5h10v5"/><path d="M7 17H5.5a2 2 0 0 1-2-2v-4.5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2H17"/><path d="M7 13.5h10v7H7z"/></svg><span class="tl">Print</span></button>
     </div>
+    <p id="copyFallback" hidden></p>
     <div class="toolbar" id="options">
       <span class="lbl">Options</span>
       <div class="seg" id="mode" role="group" aria-label="Setup mode">
@@ -1024,6 +1070,21 @@ function render(geom,resArr,num,ports,placement,setup){
     }
   });
 }
+/* D-056: turn-order rows collapse; closed below 900px, open on desktop; the visitor's choice per
+   player index lasts for the page load (nothing stored); print opens every row and puts them back */
+const wideMQ=window.matchMedia?window.matchMedia("(min-width:900px)"):null;
+const playerOpen=new Map();
+let printOpening=false,printRestore=null;
+window.addEventListener("beforeprint",()=>{
+  printOpening=true;
+  const rows=[...document.querySelectorAll("#playerCards details.player")];
+  printRestore=rows.map(d=>[d,d.open]); rows.forEach(d=>{d.open=true});
+});
+window.addEventListener("afterprint",()=>{
+  if(printRestore)printRestore.forEach(([d,o])=>{d.open=o});
+  printRestore=null;
+  setTimeout(()=>{printOpening=false},0); // toggle events are queued: let them pass unrecorded
+});
 function renderPanel(geom,resArr,num,portMap,placement){
   const cards=document.getElementById("playerCards");cards.innerHTML="";
   const sums=placement.pairs.map(p=>p[0].pips+p[1].pips);
@@ -1039,7 +1100,10 @@ function renderPanel(geom,resArr,num,portMap,placement){
     const missing=BASE_RES.filter(r=>!covered.has(r));
     const roadFills=missing.filter(r=>viaRoad.has(r));
     const stillMissing=missing.filter(r=>!viaRoad.has(r));
-    const card=document.createElement("div");card.className="card player";
+    const card=document.createElement("details");card.className="card player";
+    card.dataset.pi=pi;
+    card.open=playerOpen.has(pi)?playerOpen.get(pi):!!(wideMQ&&wideMQ.matches);
+    card.addEventListener("toggle",()=>{if(!printOpening)playerOpen.set(pi,card.open)});
     const chipsOf=list=>list.map(([r,n])=>
       `<span class="chip"><span class="dot" style="background:${RES[r]}"></span>${n}</span>`).join("");
     const spotHTML=spot=>{
@@ -1055,16 +1119,16 @@ function renderPanel(geom,resArr,num,portMap,placement){
     const turn=order.indexOf(pi)+1;
     const portBonus=effs[pi]-sums[pi];
     card.innerHTML=`
-      <div class="head"><span class="swatch" style="background:${color}"></span>
+      <summary><div class="head"><span class="turn">${turn}</span><span class="swatch" style="background:${color}"></span>
         <b>Player ${pi+1} · ${name}</b>
         <span class="pips">${sums[pi]} <small>pips</small>${
-          portBonus>0?` <small>+${portBonus.toFixed(1)} port</small>`:""}</span></div>
-      <div class="bar"><i style="width:${effs[pi]/maxEff*100}%;background:${color}"></i></div>
+          portBonus>0?` <small>+${portBonus.toFixed(1)} port</small>`:""}</span>${CHEV}</div>
+      <div class="bar"><i style="width:${effs[pi]/maxEff*100}%;background:${color}"></i></div></summary>
       <div class="spots">${spotHTML(pair[0])}${spotHTML(pair[1])}</div>
       <div class="covers">Covers <b>${BASE_RES.filter(r=>covered.has(r)).length}/5</b> resources${
         roadFills.length?` · ${roadFills.map(m=>RESNAME[m]).join(", ")} via road`:""}${
         stillMissing.length?` · missing ${stillMissing.map(m=>RESNAME[m]).join(", ")}`:""}
-        · takes turn <b>${turn}</b>${turn===1?" — starts first":""}</div>`;
+        <span class="nobr">· takes turn <b>${turn}</b>${turn===1?" — starts first":""}</span></div>`;
     cards.appendChild(card);
   });
   const fc=document.getElementById("fairCard");
@@ -1072,22 +1136,27 @@ function renderPanel(geom,resArr,num,portMap,placement){
   const ok=spread<=2;
   const starter=PLAYERCOLORS[order[0]][0];
   const cov5=placement.covmin!=null&&placement.covmin>=5;
-  fc.innerHTML=`<p class="fl"><span class="${ok?"good":"warn"}">${ok
+  fairNote(fc,`<span class="${ok?"good":"warn"}">${ok
       ?`Balanced start · every seat within ±${spread} pips`
       :`Uneven — re-draw · ±${spread} pips apart`}</span>${
       state.allRes?` · <span class="${cov5?"good":"warn"}">${cov5
-        ?"All 5 resources each":"Best possible — roads fill the gaps"}</span>`:""}</p>
-    <small>start-value gap (pips + port worth), best vs worst · avg ${
+        ?"All 5 resources each":"Best possible — roads fill the gaps"}</span>`:""}`,
+    `start-value gap (pips + port worth), best vs worst · avg ${
       (sums.reduce((a,b)=>a+b,0)/sums.length).toFixed(1)} pips each ·
-      <b>${starter} starts first</b>, then weakest to strongest</small>`;
+      <b>${starter} starts first</b>, then weakest to strongest`);
+}
+/* D-051: headline as <summary>, detail closed; an opened note stays open across re-renders (not stored) */
+const CHEV=`<svg class="chev" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.6 6 7.6l3-3"/></svg>`;
+function fairNote(fc,head,detail){
+  const open=!!fc.querySelector("details[open]");
+  fc.innerHTML=`<details${open?" open":""}><summary class="fl"><span class="flt">${head}${CHEV}</span></summary><small>${detail}</small></details>`;
 }
 function renderBoardPanel(isSea,draftSpread){
-  document.getElementById("fairCard").innerHTML=
-    `<p class="fl"><span class="good">Balanced board</span></p>
-     <small>Fair board and ports. Everyone drafts their own settlements, so no corner is a
+  fairNote(document.getElementById("fairCard"),`<span class="good">Balanced board</span>`,
+    `Fair board and ports. Everyone drafts their own settlements, so no corner is a
      runaway pick and the placement duel is still yours to play.${
        draftSpread!=null?` A solid snake draft on this board lands within
-       <b>±${Math.round(draftSpread*10)/10} pips</b>.`:""}</small>`;
+       <b>±${Math.round(draftSpread*10)/10} pips</b>.`:""}`);
   document.getElementById("playerCards").innerHTML=
     `<div class="card boardnote"><b>Place your own settlements</b>
      <div class="covers" style="margin-top:.4rem">The board is generated to be fair, then it's
@@ -1146,6 +1215,7 @@ function generate(fullBoard,historyMode="replace",savedPlacement=null){
   }
   const {setup,geom,resArr,num,ports,portMap}=state.board;
   const fair=state.mode!=="board";
+  if(fullBoard)document.getElementById("copyFallback").hidden=true; // D-057: a new board hides the old link
   document.body.dataset.map=state.map;
   document.body.dataset.mode=state.mode;
   document.getElementById("reroll").style.display=fair?"":"none";
@@ -1199,6 +1269,8 @@ document.getElementById("map").addEventListener("click",e=>{
 });
 document.getElementById("newBoard").onclick=()=>{state.seed=newSeed();state.board=null;generate(true,"push");track("board_new")};
 document.getElementById("today").onclick=()=>{state.seed=todaySeed();state.board=null;generate(true,"push");track("board_today")};
+// tile labels live in the markup only (D-050); handlers that write feedback restore them from here
+const TL=Object.fromEntries([...document.querySelectorAll(".row-sec .btn")].map(b=>[b.id,b.querySelector(".tl").textContent]));
 document.getElementById("reroll").onclick=()=>{generate(false);track("board_reroll")};
 document.getElementById("noPorts").onclick=e=>{
   state.noPorts=!state.noPorts;
@@ -1215,7 +1287,8 @@ document.getElementById("allRes").onclick=e=>{
 document.getElementById("print").onclick=()=>{track("print");window.print()};
 async function saveImage(){
   const btn=document.getElementById("saveImg");
-  btn.textContent="Saving\u2026";
+  const tl=btn.querySelector(".tl");
+  tl.textContent="Saving\u2026";
   try{
     // 1. Resolve all CSS custom properties into a lookup table
     const cs=getComputedStyle(document.documentElement);
@@ -1390,7 +1463,7 @@ async function saveImage(){
   }catch(e){
     console.error("saveImage error",e);
   }
-  btn.textContent="Save image";
+  tl.textContent=TL.saveImg;
 }
 document.getElementById("saveImg").onclick=()=>{track("save_image");saveImage()};
 document.getElementById("feedback").onclick=()=>{track("feedback_click")}; // D-045: the browser opens the form tab
@@ -1406,9 +1479,11 @@ document.getElementById("copy").onclick=async e=>{
   const mp=(state.mode==="board"?"&m=board":"")+(state.map==="sea"?"&map=sea":"")
     +(state.noPorts?"&np=1":"");
   const link=location.href.split(/[?#]/)[0]+`#s=${state.seed}&p=${state.players}${mp}`;
-  try{await navigator.clipboard.writeText(link);e.target.textContent="Copied ✓";}
-  catch(_){e.target.textContent=link;}
-  setTimeout(()=>e.target.textContent="Copy link",2500);
+  const tl=e.currentTarget.querySelector(".tl"); // the click can land on the icon or the label
+  const fb=document.getElementById("copyFallback");
+  try{await navigator.clipboard.writeText(link);tl.textContent="Copied ✓";fb.hidden=true;
+    setTimeout(()=>tl.textContent=TL.copy,2500);}
+  catch(_){fb.textContent=link;fb.hidden=false;} // D-057: the label stays as it is
 };
 /* test hook: drives the exact production pipeline for a given seed/player count/map */
 window.__hm={run(seed,players,map,noPorts,allRes){
@@ -1503,7 +1578,7 @@ function loadAnalytics(){
       capture_dead_clicks:false,rageclick:false,capture_exceptions:false,capture_heatmaps:false,
       capture_performance:false,disable_external_dependency_loading:true,
       before_send:e=>{
-        // only our thirteen events (D-038, D-045) leave the page: drop the library's own $-events ($set etc.)
+        // only our fourteen events (D-038, D-045, D-054) leave the page: drop the library's own $-events ($set etc.)
         if(e&&typeof e.event==="string"&&e.event[0]==="$")return null;
         // the hash carries the seed: never send it
         for(const k of ["properties","$set","$set_once"]){const o=e&&e[k];
@@ -1525,6 +1600,18 @@ readHash();
 syncControls();
 track("page_open",{shared:phShared,today:state.seed===todaySeed()});
 generate(true,"replace",history.state?.hash===location.hash?history.state.placement:null);
+/* D-054: how far down a visitor gets. One observer, analytics on only, once per section per page load */
+if(phState!=="off"&&"IntersectionObserver" in window){
+  const names=new Map();
+  const io=new IntersectionObserver(entries=>{
+    for(const en of entries)if(en.isIntersecting&&names.has(en.target)){
+      io.unobserve(en.target); track("section_seen",{section:names.get(en.target)}); names.delete(en.target);
+    }
+  },{threshold:0.25});
+  for(const [sel,name] of [["#playerCards","cards"],["#options","options"],["footer","footer"]]){
+    const el=document.querySelector(sel); if(el){names.set(el,name); io.observe(el);}
+  }
+}
 loadAnalytics();
 })();
 </script>
