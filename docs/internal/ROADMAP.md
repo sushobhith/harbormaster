@@ -11,7 +11,17 @@ weekday time (vault `ACTION_BOARD.md`).
 
 <!-- Now = the single current focus. Per-step detail lives in that step's Status line, never here. -->
 
-- **Now:** **Next build is 1.4, the tip link (D-055); the posts (2.5) follow it (D-048).** **Step 3c, the
+- **Now:** **The posts (2.5) are next: both of D-048's gates are met.** **1.4, the tip link, is live as of
+  2026-12-06** (commits `44446f0`..`12b8899`, deploy `harbormaster-3clj9wknp`, old host aliased,
+  `verify_live` 11/11 including the new tip-link check, TP-30 green, pushed): a cup icon and
+  `Buy me a coffee` under the action tiles after Copy link, Save image or Print succeeds, once per page
+  load, gone on the next new board (D-055, D-059); the same link on its own footer line; both to
+  `https://buymeacoffee.com/harbormaster` in a new tab; fifteenth event `tip_click` with `place`
+  `action` / `footer` (by-hand live run 33/33, `tip_click` in the batch). No header icon (D-059).
+  `npm test` green (golden identical, ui 472/472). What the founder does next: rewrite the two drafts in
+  their own words (vault `writing/2026-12-05-harbormaster-rcatan-bgg-posts.md`) and post with the tagged
+  links `?utm_source=reddit` / `?utm_source=bgg`; read the numbers with `scripts/read_analytics.sh`.
+- **Earlier (2026-12-06, afternoon):** **Step 3c, the
   phone tidy pass, is live as of 2026-12-06** (commits `a4a2fd2`..`8b34f28`, deploy `harbormaster-anmgjm1ct`,
   old host aliased, `verify_live` 10/10, TP-30 green, pushed): one row of icon tiles for the five
   secondary actions (D-050), fairness note headline with the detail on tap (D-051), three-row legend with
@@ -58,7 +68,7 @@ weekday time (vault `ACTION_BOARD.md`).
   founder's session on the branch** (`f916bb5`, ~15:35 IST: 224/224 ui, new checks proven red first, og +
   demo re-rendered, CLAUDE.md entry). CI green, **merged by the founder 2026-10-29 ~15:50 IST** (`06c097b`). **Deployed 2026-10-29 ~16:00 IST** (`harbormaster-7hakzo08k`, old host
   aliased, `verify_live` 10/10, live page serves `#saveImg`, sitemap lastmod 2026-10-29). iOS Safari share-sheet untested. **1.5 is the first Step 1 task complete.** 1.1 to 1.4 not yet posted. Still open from Step 2: pay @bbyy21's $25 credit and the Reddit reply.
-- **Next:** 1.4 (tip link), then the posts (2.5). 1.1 and 1.3 stay Koduo drafts; the remaining Step 2 founder ops run alongside.
+- **Next:** the posts (2.5). 1.1 and 1.3 stay Koduo drafts; the remaining Step 2 founder ops run alongside.
   Step 4 gate reads the analytics against the 2026-10-26 baseline on **2026-12-25**.
 - **Search Console (2.6, read 2026-12-06 from the founder's browser; last 28 days against the previous 28):**
   `harbormaster.fyi` (Domain property, padfootsush account): clicks 2 (was 0), impressions 94 (was 15),
@@ -122,7 +132,7 @@ plan step is what turns it into a spec; the TP ids in `TEST_PLAN.md` are what th
 | 1.1 | **Installable on phones (PWA).** `manifest.webmanifest`, a service worker that caches `index.html`, the og image and `/fonts/*` (two woff2), `theme_color`/`background_color` for both Night `#0d1311` and Day `#f2eee5`, icons. Works offline once opened. | new files + `<head>` | Lighthouse PWA installable; airplane-mode reload renders a board; `test_page` green. TP-20..22 |
 | 1.2 | **Usage analytics. Built in-house, not a Koduo task (D-035).** PostHog US cloud (D-041, reversing the EU host of D-036), cookieless always, every automatic capture off (D-036); own loader, no-op without a key or off `harbormaster.fyi` (D-037). Twelve events (D-038): `page_open` (`shared`, `today`), `board_new`, `board_today`, `board_reroll`, `players_set`, `map_toggle`, `mode_toggle`, `option_toggle`, `link_copy`, `save_image`, `print`, `theme_toggle`; `tip_click` ships with 1.4. No PII, no cookie, no banner, no visible privacy line for now (founder, 2026-12-05). | script tail + a `track()` helper | Each event fires once per click in `test_ui`; TP-23..25 stubbed, TP-48 against the real `array.js`. Live once the founder has created the EU project, switched cookieless on in its settings and pasted the key. |
 | 1.3 | **Deploy on merge.** GitHub Action: on push to `main` and CI green, `vercel deploy --prod` then the alias step from `CLAUDE.md`, then a smoke check of `/og-image.png` → 200. Ends the manual two-step. | `.github/workflows/deploy.yml`, docs | A docs-only merge produces a live deploy with the alias moved; `CLAUDE.md` deploy section updated. TP-26 |
-| 1.4 | **Tip link.** Footer "Buy me a coffee" (D-004, platform D-009) and one short line under the fairness note, in the Tide layout (D-021). Copy is the founder's (D-005). Element id `#tipLink` so 1.2 can count clicks. | footer HTML + one line in render | Link present in both themes, print layout hides it, `test_ui` asserts id. TP-27 |
+| 1.4 | **Tip link.** Footer "Buy me a coffee" (D-004, platform D-009) and one short line under the fairness note, in the Tide layout (D-021). Copy is the founder's (D-005). Element id `#tipLink` so 1.2 can count clicks. **Built in-house and live 2026-12-06** (D-055, D-059): shown after a successful Copy link, Save image or Print instead of under every board; `#tipLinkFoot` in the footer; `tip_click`. | footer HTML + one line under the tiles | Link present in both themes, print layout hides it, `test_ui` asserts id. TP-27, TP-59 |
 | 1.6 | **"What's missing?" feedback link.** One link on the page that lets a visitor say what they wanted and did not find. Where it points (a GitHub issue form, a mail link, a form) and every word of it are the founder's (D-005). Added 2026-12-05. If it ships after 1.2, it gets a `feedback_click` event. | one link + one handler | Link present in both themes, hidden in print; `test_ui` asserts its id. **Built in-house 2026-12-05 with 2.5** (D-044, D-045): `What's missing? Tell me.` to a Google Form, `feedback_click`. TP-52. |
 | 1.5 | **Share the board as an image.** "Save image" button exports the SVG board (plus the player cards in fair mode) as a PNG for WhatsApp, Reddit and BGG. Include the classic sea ring (a CSS `clip-path` on `.boardwrap`, not part of the SVG) and honour the active theme. Button in the secondary row next to `#today`. Client-side only. | one function + one toolbar button | PNG downloads at 2x, matches the on-screen theme, golden untouched. TP-28..29 |
 
@@ -163,7 +173,7 @@ Nothing here is code. Order is by what unblocks the most.
    traffic pattern is a date-seeded daily board with a share card (static fit); CATAN's IP policy
    calls even indirect income commercial exploitation, which puts the tip link (D-004, Step 1.4)
    in question until the founder decides. Feeds Step 3.
-5. **Post.** Held until the tip link (1.4) is live (D-048, 2026-12-06). One r/Catan post and one BGG thread **once 1.2 is live and collecting** (D-040, 2026-12-05:
+5. **Post.** Unblocked 2026-12-06: the tip link (1.4) is live, so D-048's gate is met. One r/Catan post and one BGG thread **once 1.2 is live and collecting** (D-040, 2026-12-05:
    gated on 1.2 only, no longer on all of Step 1). Copy is the founder's.
 6. **Read Search Console (added 2026-12-05).** Before the post and again at the gate: Performance for
    the last 28 days against the previous 28 (clicks, impressions, average position, split by country,
