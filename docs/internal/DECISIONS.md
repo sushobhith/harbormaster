@@ -1034,3 +1034,16 @@ reversal is a new entry that names the old one. Founder calls are marked.
 - **Why:** (a) a URL in an 11px tile label wraps letter by letter and cannot be read or selected;
   (b) and (c) were found on the mock-ups.
 - **Affects:** `index.html`; TP-61; the `test_ui` checks that read the failed-copy link from `#copy`.
+
+## D-058 — Step 3c copy: three founder calls (2026-12-06, founder)
+- **Decision:** Asked one string at a time on the round 2 mock-ups.
+  1. **Tile labels:** unchanged: `Re-draw spots`, `Today's board`, `Copy link`, `Save image`, `Print`
+     (two of them wrap to two lines at 390px; accepted).
+  2. **Legend terrain row:** resource names only: `Wood`, `Brick`, `Wheat`, `Sheep`, `Ore`, `Desert`;
+     on Seafarers also `Gold` and `Sea`. Ports and Tokens rows unchanged.
+  3. **Footer link line:** `GitHub · What's missing? Tell me.` with `GitHub` as the repo link. The
+     sentence "Free and open source — view the code on GitHub." leaves the page; the FAQ's "Is it
+     free?" entry still says it.
+- **Why:** D-005. The short terrain row fits one line on a phone; the cheat sheet's Seafarers notes
+  already say what gold does.
+- **Affects:** `index.html`; TP-56, TP-57.
