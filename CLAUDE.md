@@ -170,7 +170,7 @@ their call.
 node test/test_golden.mjs "$PWD"             # classic outputs byte-identical to the frozen baseline
 node test/test_balance.mjs "$PWD" 100        # from repo root; needs playwright importable
 node test/test_page.mjs "$PWD"               # render/theme/constraint smoke test
-node test/test_ui.mjs "$PWD"                 # toolbar, hash, copy link, history, Today's board TP-41..44, analytics TP-23..25 (306 assertions)
+node test/test_ui.mjs "$PWD"                 # toolbar, hash, copy link, history, Today's board TP-41..44, analytics TP-23..25, tagged links / FAQ / feedback TP-49..52 (343 assertions)
 node test/test_tide.mjs "$PWD"               # TP-35..38 theme, ids, 390px layout, contrast; TP-47 tile hue/ΔE
 node test/test_assets.mjs "$PWD"             # TP-39/40 fonts + og; TP-45 CI runs every suite; TP-46 previews current
 ```
@@ -230,13 +230,30 @@ with a key **and** on `harbormaster.fyi` (or with the test override `window.__hm
 `file://`, localhost, preview hosts and CI send nothing. No stub snippet: our loader appends
 `us-assets.i.posthog.com/static/array.js` after the first `generate()` and must never define
 `window.posthog` itself. `track()` is called from click handlers and once at startup (`page_open`),
-**never from `generate()`**, so `__hm.run` and the generation suites emit nothing. The twelve events and
-their props are the table in D-038; a new control gets one `track()` call and one TP-23 assertion.
+**never from `generate()`**, so `__hm.run` and the generation suites emit nothing. The thirteen events and
+their props are the table in D-038 plus `feedback_click` (D-045); a new control gets one `track()` call and one test.
 `before_send` drops the library's own `$`-events and strips the hash (the seed) from URLs. Cookieless
 mode must also be on in the PostHog project settings or events are dropped. `test_ui` §13 covers
 TP-23..25 with a stubbed `array.js`; `node test/test_analytics_live.mjs "$PWD"` (TP-48, by hand, needs
 network, not in `npm test`) checks the real library: no cookie or storage, only our events, requests
 aborted before ingest.
+
+**Reading the numbers:** `scripts/read_analytics.sh [FROM [TO]]` (D-046, UTC dates, default last 7 days)
+prints count per event, `page_open` by `shared` and by `utm_source`, and unique cookieless ids per day.
+Read-only HogQL; the key comes from `~/.config/harbormaster/posthog_personal_key` and is never printed
+(TP-53 in `test_assets`).
+
+## Posts and feedback (Step 2.5, 2026-12-05, D-042..D-047)
+
+- **Tagged links:** `https://harbormaster.fyi/?utm_source=reddit` and `?utm_source=bgg`. The real
+  library puts `utm_source` on `page_open` by itself (TP-50, live half in `test_analytics_live.mjs`);
+  the canonical tag stays the bare URL.
+- **Copy link drops the query string** (D-042): built from `location.href.split(/[?#]/)[0]`, not
+  `origin + pathname` (origin is `null` on `file://`). The address bar keeps the tag.
+- **Feedback link** (`#feedback`, D-044/D-045): footer, after the GitHub sentence, opens the founder's
+  Google Form in a new tab and sends `feedback_click`. Hidden in print with the rest of the footer.
+- **"Any tracking?"** is the sixth FAQ entry and the sixth FAQPage JSON-LD item (D-044); TP-51 keeps
+  the two word for word.
 
 ## Backlog / ideas the user may ask for
 

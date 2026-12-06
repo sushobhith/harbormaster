@@ -7,7 +7,7 @@ Existing suites (all run in CI on every PR, `.github/workflows/ci.yml`):
 | Balance | `test/test_balance.mjs` | hard invariants 0 across 100 seeds × 3-6 players; value-gap distribution |
 | Page | `test/test_page.mjs` | render, theme, constraint smoke |
 | Golden | `test/test_golden.mjs` | classic output byte-identical to `test/golden_classic.json` (protects shared links) |
-| UI | `test/test_ui.mjs` | toolbar, hash, copy-link, history, toggles, analytics events (306 assertions) |
+| UI | `test/test_ui.mjs` | toolbar, hash, copy-link, history, toggles, analytics events, footer FAQ and feedback link (343 assertions) |
 
 Rule: a guard is proven by making it fail first. A test that has never been red is not a test.
 
@@ -64,3 +64,17 @@ Rule: a guard is proven by making it fail first. A test that has never been red 
 | Id | Decision | Assertion | Status |
 |---|---|---|---|
 | TP-48 | D-039 | `test/test_analytics_live.mjs`, by hand, not in `npm test`: page served on `127.0.0.1` with the real `array.js` and no stub snippet; `window.posthog.init` is a function; a capture request reaches `us.i.posthog.com` (recorded, aborted); no cookie, `localStorage` (beyond `hm-theme`) or `sessionStorage` entry written by the library; every event in the decoded batch is a D-038 name and no value contains `#` | green 2026-12-05 (20/20; requests: `array.js` and `POST us.i.posthog.com/e/` only), run by the builder and again from the landed tree. Red with `cookieless_mode` and `persistence` removed (real `ph_phc_…_posthog` cookie, localStorage and sessionStorage keys) and before the `$`-drop (`$set` in the batch). The test presents a normal Chrome user agent, because the library drops events from headless browsers |
+
+## Step 2.5 — ready for the posts (D-042..D-047)
+
+| Id | Decision | Assertion | Status |
+|---|---|---|---|
+| TP-49 | D-042 | `test_ui` §5e: a page opened at `?utm_source=x#s=abc&p=4` copies a link with no `?`, equal to the page URL without query plus `#s=abc&p=4`; the address bar keeps the query; the copied link draws the identical board | green 2026-12-05; red on the old handler (copied `…/index.html?utm_source=x#s=abc&p=4`) |
+| TP-50 | D-043 | `test_ui` §13: the tagged link draws a board, canonical is exactly `https://harbormaster.fyi/`, exactly one `page_open`, `shared` true. `test_analytics_live` (by hand): with the real `array.js` the `page_open` body carries `utm_source: "x"` and no URL-valued property contains `#` | green 2026-12-05 (live 27/27; no fallback code needed). Stub half red with `phShared` made false on a query string; live half red with a `location.href` prop added to `page_open` |
+| TP-51 | D-044 | `test_ui` §14: footer FAQ has six `<p>`, FAQPage JSON-LD has six items, the last of each is `Any tracking?` / `No cookies, no accounts, no ads. Just anonymous counts so I know what gets used.` word for word | green 2026-12-05; red on the unchanged page (five entries, last one "Is it free?") |
+| TP-52 | D-044, D-045 | `test_ui` §14: `#feedback` is an `a` in `footer`, outside `details`, text `Tell me.` after `What's missing? `, `target=_blank`, `rel` noopener, `https` href that is not a placeholder; visible in Night and Day; hidden under print media; one click sends exactly one `feedback_click` with `{players, mode, map}`, opens one new tab, leaves the page URL unchanged, and no request leaves the machine | green 2026-12-05 with the real form URL; red on the unchanged page (no element), with the `onclick` line removed (no event), and with the placeholder href |
+| TP-53 | D-046 | `test_assets`: `scripts/read_analytics.sh` exits 2 on a bad date or a third argument before any request; exits 1 naming the path when the key file is missing, with no request; never prints a sentinel key (closed port, a 401 that echoes the key back, a 200); sends `Bearer <key>` and a `HogQLQuery` select body; four requests on success; no `set -x`, no personal-key prefix, executable | green 2026-12-05 (21 checks); each guard red first (masking removed, key in the curl error text, date pattern dropped, argument count dropped, both key-file checks dropped, `set -x` added, body kind changed, `Bearer` changed, `chmod -x`) |
+
+Note on TP-48 (2026-12-05): the current real `array.js` already sends `$current_url` without the hash, so
+emptying the strip in `before_send` no longer turns the live "#" checks red. The strip stays as a second
+guard; its red is the stub check in `test_ui` TP-24.

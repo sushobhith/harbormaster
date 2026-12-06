@@ -11,7 +11,23 @@ weekday time (vault `ACTION_BOARD.md`).
 
 <!-- Now = the single current focus. Per-step detail lives in that step's Status line, never here. -->
 
-- **Now:** **1.2 live 2026-12-05** (`harbormaster-3wb2q5gxa`, commits `51302cb`..`251b2c9`, old host aliased,
+- **Now:** **2.5 page work built 2026-12-05 late evening, not yet committed or deployed (waits on the
+  founder's word).** D-042..D-047 written first. Copy link no longer carries the query string (D-042);
+  tagged links `https://harbormaster.fyi/?utm_source=reddit` and `?utm_source=bgg` need no code, the real
+  library puts `utm_source` on `page_open` (D-043, TP-50 live 27/27); sixth FAQ entry "Any tracking?"
+  with its JSON-LD pair (D-044); feedback link `#feedback` to the founder's Google Form with a thirteenth
+  event `feedback_click` (D-045, closes 1.6 once live); `scripts/read_analytics.sh` reads the numbers
+  (D-046). `npm test` green from the landed tree: golden identical, ui 343/343, assets 48, tide, page,
+  balance 100 seeds; previews re-rendered. Post drafts (two variants each) are in the vault at
+  `writing/2026-12-05-harbormaster-rcatan-bgg-posts.md`; **the r/Catan and BGG rules are unread** (both
+  sites refused an automated read), the founder reads them before posting. **2.6 is still open**: the
+  Search Console property is under the padfootsush account and this machine's Chrome is signed in to
+  another one. Known and accepted: a link shared from the phone's own share sheet (not the Copy link
+  button) still carries `?utm_source=`, so some friends of Reddit arrivals will be counted as Reddit
+  (D-042). Next: founder says commit and deploy, reads the two rule pages, posts, and reads Search
+  Console. Out of scope until a week of data: the PostHog reverse proxy (add only if `page_open` is
+  under about 80% of Vercel page views).
+- **Earlier today:** **1.2 live 2026-12-05** (`harbormaster-3wb2q5gxa`, commits `51302cb`..`251b2c9`, old host aliased,
   `verify_live` 10/10, TP-30 green; the live page carries the key and the US loader, D-041). Cookieless
   tracking switched on in the PostHog project (792687) by the founder the same evening. **Confirmed end to end 2026-12-05 15:06 UTC:** four events sent
   from the live page by a scripted browser (`page_open`, `board_new`, `players_set`, `theme_toggle`) are
@@ -71,7 +87,7 @@ plan step is what turns it into a spec; the TP ids in `TEST_PLAN.md` are what th
 | 1.2 | **Usage analytics. Built in-house, not a Koduo task (D-035).** PostHog US cloud (D-041, reversing the EU host of D-036), cookieless always, every automatic capture off (D-036); own loader, no-op without a key or off `harbormaster.fyi` (D-037). Twelve events (D-038): `page_open` (`shared`, `today`), `board_new`, `board_today`, `board_reroll`, `players_set`, `map_toggle`, `mode_toggle`, `option_toggle`, `link_copy`, `save_image`, `print`, `theme_toggle`; `tip_click` ships with 1.4. No PII, no cookie, no banner, no visible privacy line for now (founder, 2026-12-05). | script tail + a `track()` helper | Each event fires once per click in `test_ui`; TP-23..25 stubbed, TP-48 against the real `array.js`. Live once the founder has created the EU project, switched cookieless on in its settings and pasted the key. |
 | 1.3 | **Deploy on merge.** GitHub Action: on push to `main` and CI green, `vercel deploy --prod` then the alias step from `CLAUDE.md`, then a smoke check of `/og-image.png` → 200. Ends the manual two-step. | `.github/workflows/deploy.yml`, docs | A docs-only merge produces a live deploy with the alias moved; `CLAUDE.md` deploy section updated. TP-26 |
 | 1.4 | **Tip link.** Footer "Buy me a coffee" (D-004, platform D-009) and one short line under the fairness note, in the Tide layout (D-021). Copy is the founder's (D-005). Element id `#tipLink` so 1.2 can count clicks. | footer HTML + one line in render | Link present in both themes, print layout hides it, `test_ui` asserts id. TP-27 |
-| 1.6 | **"What's missing?" feedback link.** One link on the page that lets a visitor say what they wanted and did not find. Where it points (a GitHub issue form, a mail link, a form) and every word of it are the founder's (D-005). Added 2026-12-05. If it ships after 1.2, it gets a `feedback_click` event. | one link + one handler | Link present in both themes, hidden in print; `test_ui` asserts its id. TP id reserved when the task is drafted. |
+| 1.6 | **"What's missing?" feedback link.** One link on the page that lets a visitor say what they wanted and did not find. Where it points (a GitHub issue form, a mail link, a form) and every word of it are the founder's (D-005). Added 2026-12-05. If it ships after 1.2, it gets a `feedback_click` event. | one link + one handler | Link present in both themes, hidden in print; `test_ui` asserts its id. **Built in-house 2026-12-05 with 2.5** (D-044, D-045): `What's missing? Tell me.` to a Google Form, `feedback_click`. TP-52. |
 | 1.5 | **Share the board as an image.** "Save image" button exports the SVG board (plus the player cards in fair mode) as a PNG for WhatsApp, Reddit and BGG. Include the classic sea ring (a CSS `clip-path` on `.boardwrap`, not part of the SVG) and honour the active theme. Button in the secondary row next to `#today`. Client-side only. | one function + one toolbar button | PNG downloads at 2x, matches the on-screen theme, golden untouched. TP-28..29 |
 
 - **Status:** 1.5 posted 2026-10-29 as #20 (AI solver, `bounty-12.60`; the label carries Koduo's fee on top of
@@ -118,6 +134,8 @@ Nothing here is code. Order is by what unblocks the most.
    US first) and Pages → indexing status of `/`. This is the one place that can say whether the US drop
    below is a search-ranking change or fewer direct visits; Vercel Analytics cannot. Founder reads it
    (padfootsush Google account); the numbers go in this file's Current State.
+   **Not read as of 2026-12-05 late evening:** asked during the 2.5 session; the session could not open the
+   property (wrong Google account in the browser). Open.
 
 - **Status (2026-10-26):** **2.2 shipped.** `harbormaster.fyi` and `www` (308 to apex) added to the
   Vercel project, Porkbun DNS set to Vercel's recommended records (A `216.198.79.1` + `64.29.17.1`,
