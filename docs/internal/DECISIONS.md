@@ -885,3 +885,119 @@ reversal is a new entry that names the old one. Founder calls are marked.
   issues (#12/#13/#14).
 - **Affects:** ROADMAP Step 2.5 and Current State; the vault drafts file.
 
+
+## D-049 — Phone tidy pass is its own step (3c), shipped before the tip link (2026-12-06, founder)
+- **Decision:** A tidy pass of the page ships as ROADMAP Step 3c, on its own deploy, before Step 1.4.
+  Five changes, D-050 to D-054. No fixed bottom bar, no new feature, Tide palette and fonts only
+  (D-020, D-025), no change to generation code (`test_golden` stays identical).
+- **Why:** D-020 already says "few boxes" and "secondary actions in one row"; the page drifted from it
+  as buttons were added (three, then four, then five in a 2-column grid with Print alone on a third
+  row). Evidence, research run 2026-12-06: a phone teardown of seven rival generators found only
+  BetterSettlers cleaner than Harbormaster; Uhiyama's single row of labelled action tiles was the best
+  pattern seen for a five-action block. 91% of visitors are on phones, and the posts (2.5) are the one
+  traffic event the project controls, so the page is tidied before they go out.
+- **Alternatives rejected:** a fixed bottom action bar (covers the board on a short phone, and is a new
+  pattern, not a return to D-020); folding the tidy into 1.4 (two unrelated changes in one deploy, and
+  the tip line's slot depends on the new action row).
+- **Affects:** ROADMAP Step 3c; `index.html` markup, CSS, the render of `#fairCard`; TP-54..58.
+
+## D-050 — The five secondary actions are one row of icon tiles (2026-12-06)
+- **Decision:** `.row-sec` becomes a single-row grid of equal columns under `#newBoard`: five tiles in
+  fair mode, four in Board only (`#reroll` hidden as today). Order unchanged: `reroll`, `today`,
+  `copy`, `saveImg`, `print`. Each stays a `<button class="btn">` with its id, handler and
+  `aria-pressed` (D-024). Inside: an inline 20px SVG icon (`aria-hidden`, `stroke="currentColor"`,
+  same line weight as the `#theme` icons, no emoji) above a `<span class="tl">` label. Tile at least
+  44px wide and 56px tall at 390px; the label may wrap to two lines. Handlers that rewrite a button's
+  text (`#copy` "Copied ✓" / the link on clipboard failure, `#saveImg` while exporting) write to the
+  `.tl` span, never to the button, so the icon survives; `textContent` of the button still reads as
+  before. `#today` pressed is shown on the tile in copper. This replaces the 2-column grid and the
+  Print-spans-a-row rule of Step 1.5.
+- **Why:** D-020 ("secondary actions in one row"); evidence in D-049. Five text buttons do not fit one
+  390px row; an icon with a short label under it does, and keeps each action named.
+- **Alternatives rejected:** icon-only tiles (unnamed actions; `#copy` feedback is text, D-021); a
+  horizontally scrolling row (hides Print); an overflow menu (hides three actions behind a tap).
+- **Affects:** `index.html`; TP-54; the `.row-sec` column checks in `test_ui` (TP-41 and TP-28 halves)
+  are rewritten to "one row". Labels are the founder's (D-005): unchanged unless they change them.
+
+## D-051 — The fairness note shows its headline; the detail opens on tap (2026-12-06)
+- **Decision:** `#fairCard` renders a `<details>`: the `<summary>` is today's `.fl` headline between
+  its two hairlines, with a small chevron; the `<small>` detail is the body, closed by default. Summary
+  is at least 44px tall. If the visitor has opened it, it stays open across re-renders for the rest of
+  the page load (the open state is read before `innerHTML` is replaced and put back); nothing is
+  stored. Every string stays word for word, so the checks that read `#fairCard.textContent`
+  ("All 5 resources each", "roads fill the gaps", "snake draft … ±N") hold while closed; `test_page`
+  reads `innerText`, which skips a closed `<details>`, so it opens the note first or reads
+  `textContent`. No analytics event for opening it.
+- **Why:** D-020 calls for "a one-line fairness note"; it is three lines on a phone today.
+- **Alternatives rejected:** dropping the detail (it names who starts and what ±N measures); a tooltip
+  (no hover on phones); moving the detail into the cheat sheet (it is per-board, the sheet is static).
+- **Affects:** `renderPanel`, `renderBoardPanel`, CSS; TP-55.
+
+## D-052 — Legend as three rows: terrain, ports, tokens (2026-12-06)
+- **Decision:** `.legend` holds three rows (`.lrow`), each starting with its `.lbl` in a fixed-width
+  first column, items after it. `.sea-only` items, `.ring`, `.tokpill` keep their classes and meaning
+  (D-024). A row may wrap inside its own second column; a label never shares a line with another row.
+- **Why:** Today it is one wrapped run in which "Ports" and "Tokens" land mid-line. D-021 asked for
+  "one muted line", which the content never fitted.
+- **Alternatives rejected:** a collapsed legend (colour-to-resource is needed at a glance while
+  setting up); drawing terrain names on the hexes (board change, D-026).
+- **Affects:** `index.html` markup and CSS; TP-56. Item strings are the founder's (D-005).
+
+## D-053 — Footer is one line of links; setup text moves into the cheat sheet (2026-12-06)
+- **Decision:** `<footer>` holds the FAQ fold (unchanged, still `footer details.fold > p`, TP-51) and
+  below it one line of links: the GitHub link and `#feedback` (D-045 unchanged: in `footer`, outside
+  `details`). The two physical-setup paragraphs (`.classic-only` / `.sea-only`) and the "Re-draw spots
+  keeps the board…" sentence move, word for word, into `#methodCard` as list items at the end of the
+  first list. Step 1.4 adds `#tipLinkFoot` to the same line.
+- **Why:** The footer is a paragraph of setup instructions with two links buried in it; the cheat
+  sheet is where the page already explains itself, and it is one tap away.
+- **Alternatives rejected:** moving the FAQ out of the footer (TP-51 and the JSON-LD pairing read it
+  there; no gain); deleting the setup text (it answers "how do I lay this out").
+- **Affects:** `index.html`; TP-57. Link texts are the founder's (D-005).
+
+## D-054 — `section_seen`: fourteenth event, one per section per page load (2026-12-06)
+- **Decision:** One `IntersectionObserver`, created once after the first `generate()` and only when
+  analytics is on (`phState!=="off"`) and the API exists. It watches `#playerCards` (`section:"cards"`),
+  `#options` (`"options"`) and `footer` (`"footer"`), threshold 0.25, and calls
+  `track("section_seen",{section})` the first time each is in view, then stops watching it. A section
+  already in view at load (desktop) fires at load. Never from `generate()`. Carries `players`, `mode`,
+  `map` like every event. The D-038/D-045 table becomes fourteen rows.
+
+  | Event | Fires on | Own props |
+  |---|---|---|
+  | `section_seen` | first time a watched section is ≥ 25% in view, once each per page load | `section`: `cards` / `options` / `footer` |
+
+- **Why:** Nothing says how far down a phone visitor gets. The tidy pass moves things below the fold
+  on the assumption that few scroll; this measures it, and gives the footer tip link a denominator.
+- **Alternatives rejected:** scroll-depth percentages (page height varies with players and mode);
+  PostHog heatmaps or autocapture (off by D-036); firing on every entry (counts scrolling, not reach).
+- **Affects:** `index.html` analytics block and the `before_send` comment; TP-58; the allow-list in
+  `test/test_analytics_live.mjs`; `CLAUDE.md`.
+
+## D-055 — Tip link: a line after a successful share action, plus a footer link (amends D-004) (2026-12-06, founder)
+- **Decision:** D-004's "single short line under the board after a board is generated" is replaced.
+  - **After-action line:** `<p id="tipLine" hidden>` directly under `.row-sec`: plain muted text with one
+    underlined link `<a id="tipLink">`. It is shown the first time one of these succeeds: Copy link
+    (`clipboard.writeText` resolved, not the fallback), Save image (the share resolved or the download
+    was started; a cancelled share sheet or an export error is not success), Print (`afterprint`
+    following a `#print` click). At most once per page load: after it has been shown it is never shown
+    again. It is hidden on the next new board (any `generate(true)`: New board, Today's board, a
+    player or map change, Back/Forward); Re-draw and the option toggles keep it. No modal, popup,
+    widget, script from the platform or branded button.
+  - **Footer link:** `<a id="tipLinkFoot">` in the footer link line (D-053).
+  - Both: `href="https://buymeacoffee.com/harbormaster"`, `target="_blank"`, `rel="noopener"`; the click
+    handler only calls `track("tip_click",{place:"action"})` / `{place:"footer"}` (fifteenth event, the
+    one D-038 reserved). Shown whether or not analytics is on.
+  - Print hides both (`#tipLine` gets its own print rule; the footer is already hidden). The saved
+    image never contains either: `saveImage()` builds from `#board` and state only.
+- **Why:** Founder's call 2026-12-06. Evidence, tip research run the same day: no measured test exists
+  for small free tools, so this is direction only. Asking right after the user got value beat asking
+  on the browsing page (Eclipse, 2013, confounded with a redesign); first-person wording and a named
+  small amount lifted donations (Wikimedia). Base rate 0.02% to 0.2% of visitors. No rival generator
+  has a tip link. A visitor who has just copied, saved or printed a board has got what they came for;
+  a line under every generated board asks before that.
+- **Alternatives rejected:** D-004's under-board line (asks before value); a Buy Me a Coffee widget or
+  button (third-party script, cookies, breaks D-036's "no cookie"); showing it on every action (nagging);
+  an impression event for the line (`link_copy` + `save_image` + `print` already bound it).
+- **Affects:** ROADMAP 1.4; `index.html`; TP-27 (both ids), TP-59; D-004 (amended), D-009 and D-017
+  stand. Both strings are the founder's (D-005).

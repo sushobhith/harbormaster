@@ -205,6 +205,16 @@ Nothing here is code. Order is by what unblocks the most.
   tokens, og-image 200, old host 308 to the apex, first CI run with all six suites green (1m39s). Sitemap
   lastmod 2026-10-28 live after the second deploy; the live checks all green at ~02:05 IST.
 
+## Step 3c — Phone tidy pass (added 2026-12-06, D-049)
+- **Why:** The page drifted from D-020 ("few boxes", "secondary actions in one row") as buttons were
+  added. A phone teardown of seven rival generators (2026-12-06) found only BetterSettlers cleaner;
+  Uhiyama's row of labelled action tiles is the pattern for our five actions. Ships before 1.4 and the posts.
+- **Scope:** (1) five secondary actions as one row of icon tiles (D-050); (2) fairness note shows its
+  headline, detail on tap (D-051); (3) legend as three rows (D-052); (4) footer is one line of links, the
+  setup text moves into the cheat sheet (D-053); (5) `section_seen` event (D-054). No bottom bar, no new
+  feature, no generation change. TP-54..58.
+- **Status:** decided 2026-12-06 (D-049..D-054 committed first). Mock-ups to the founder before the build.
+
 ## Step 4 — The 60-day gate (2026-12-25)
 The date stays 60 days from the 2026-10-26 baseline (founder, 2026-12-05), knowing the usage events will
 cover only the days since 1.2 went live; visitors and countries cover the whole window.

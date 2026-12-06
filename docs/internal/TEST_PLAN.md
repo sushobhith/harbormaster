@@ -22,7 +22,7 @@ Rule: a guard is proven by making it fail first. A test that has never been red 
 | TP-24 | 1.2 | D-036: after a session that presses every control, `document.cookie` is empty, `localStorage` holds no key but `hm-theme`, `sessionStorage` is empty; the recorded `init` config equals D-036 key by key; `before_send` returns `null` for `$set` and strips the hash. **Green 2026-12-05**; red with a `localStorage.setItem("x","1")` in the loader, with `autocapture: true`, with the strip limited to `properties`, and with the `$`-drop absent. The cookie half cannot go red on `file://` (Chromium ignores cookies there); TP-48 carries it |
 | TP-25 | 1.2 | D-037: with `array.js` aborted the board draws, every control works, no page error; with no override (how every other suite loads the page) no request goes to a `posthog.com` host. **Green 2026-12-05**; red with the `try/catch` removed (13 page errors, board not drawn; the per-control spot checks stayed green because each handler updates the page before `track` runs) and with the host condition removed and a key set (`array.js` requested) |
 | TP-26 | 1.3 | workflow: deploy job runs only after CI job succeeds; alias step present; smoke `GET /og-image.png` → 200 |
-| TP-27 | 1.4 | `#tipLink` present in light and dark; absent in `@media print` |
+| TP-27 | 1.4 | D-055: `#tipLink` (once shown) and `#tipLinkFoot` visible in Night and Day, `href` `https://buymeacoffee.com/harbormaster`, `target=_blank`, `rel` noopener; both hidden under print media. Behaviour is TP-59 |
 | TP-28 | 1.5 | "Save image" produces a PNG ≥ 2× the SVG box, non-empty, in the current theme |
 | TP-29 | 1.5 | export does not mutate `state` or the DOM board (`__hm.run` hash equal before and after) |
 
@@ -78,3 +78,15 @@ Rule: a guard is proven by making it fail first. A test that has never been red 
 Note on TP-48 (2026-12-05): the current real `array.js` already sends `$current_url` without the hash, so
 emptying the strip in `before_send` no longer turns the live "#" checks red. The strip stays as a second
 guard; its red is the stub check in `test_ui` TP-24.
+
+## Step 3c — phone tidy pass (D-049..D-054) and Step 1.4 — tip link (D-055)
+
+| Id | Decision | Assertion | Status |
+|---|---|---|---|
+| TP-54 | D-050 | `test_ui` + `test_tide`: at 390px the `.row-sec` buttons share one top edge (five in fair mode, four in Board only), each ≥ 44×44, order `reroll,today,copy,saveImg,print`, each holds one `svg[aria-hidden]` and a `.tl`; after `#copy` and after `#saveImg` the svg is still there and the text is back to the label; no horizontal scroll | planned |
+| TP-55 | D-051 | `test_ui`: `#fairCard` holds a closed `<details>` whose `summary` is the `.fl` headline and ≥ 44px tall; the detail is not rendered until a click; opened, it stays open after `#reroll` and `#newBoard`; the three test-read strings still match `textContent` | planned |
+| TP-56 | D-052 | `test_tide`: `.legend` has exactly three `.lrow`, labels `Terrain`, `Ports`, `Tokens`, each label left of its items and no two labels on one line at 390px; `.sea-only` items still follow the map | planned |
+| TP-57 | D-053 | `test_ui`: footer text outside the FAQ fold is only the link line (GitHub link and `#feedback`); the classic and Seafarers setup paragraphs and the Re-draw sentence are inside `#methodCard`, word for word, and follow the map; TP-51 and TP-52 unchanged and green | planned |
+| TP-58 | D-054 | `test_ui` (stubbed `array.js`): at 390px `section_seen` is not sent for `footer` before scrolling; after scrolling to the bottom each of `cards`, `options`, `footer` has been sent exactly once with `{section, players, mode, map}`; scrolling up and down again sends nothing more; with analytics off no observer is created. `test_analytics_live` (by hand): the batch contains `section_seen` | planned |
+| TP-59 | D-055 | `test_ui`: `#tipLine` hidden at load; shown after a successful `#copy`, after `#saveImg`, after `afterprint` following `#print`; not shown when the clipboard write fails; hidden after `#newBoard` and not shown again by a second `#copy` in the same page load; kept by `#reroll`; one click on `#tipLink` / `#tipLinkFoot` sends exactly one `tip_click` with `place` `action` / `footer` and opens one new tab; the export SVG and the print layout contain neither link | planned |
+
