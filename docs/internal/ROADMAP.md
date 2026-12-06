@@ -11,7 +11,17 @@ weekday time (vault `ACTION_BOARD.md`).
 
 <!-- Now = the single current focus. Per-step detail lives in that step's Status line, never here. -->
 
-- **Now:** **Next build is 1.4, the tip link; the posts (2.5) follow it (D-048).** The founder settled the
+- **Now:** **Next build is 1.4, the tip link (D-055); the posts (2.5) follow it (D-048).** **Step 3c, the
+  phone tidy pass, is live as of 2026-12-06** (commits `a4a2fd2`..`8b34f28`, deploy `harbormaster-anmgjm1ct`,
+  old host aliased, `verify_live` 10/10, TP-30 green, pushed): one row of icon tiles for the five
+  secondary actions (D-050), fairness note headline with the detail on tap (D-051), three-row legend with
+  resource names only (D-052, D-058), footer `GitHub · What's missing? Tell me.` with the setup text moved
+  into the cheat sheet (D-053, D-058), Options above collapsible player rows on phones (D-056, founder),
+  the failed-copy link shown under the tiles (D-057), and a fourteenth event `section_seen` (D-054; the
+  by-hand live run shows it in the batch, 28/28). `npm test` green (golden identical, ui 407/407). The
+  three proof-of-payment issues (#12/#13/#14) no longer resolve on GitHub (`gh issue view` 2026-12-06:
+  "Could not resolve"), so nothing is left to answer there.
+- **Earlier (2026-12-06, morning):** **Next build is 1.4, the tip link; the posts (2.5) follow it (D-048).** The founder settled the
   CATAN IP question on 2026-12-06: the tip link goes ahead. Still the founder's before 1.4 ships: the three
   proof-of-payment issues (#12/#13/#14). Everything else the posts need is live as of 2026-12-06 (commits
   `bdb8935`..`eca8689`, deploy `harbormaster-2fbs79xrx`, old host aliased, `verify_live` 10/10, TP-30 green,
@@ -213,7 +223,13 @@ Nothing here is code. Order is by what unblocks the most.
   headline, detail on tap (D-051); (3) legend as three rows (D-052); (4) footer is one line of links, the
   setup text moves into the cheat sheet (D-053); (5) `section_seen` event (D-054). No bottom bar, no new
   feature, no generation change. TP-54..58.
-- **Status:** decided 2026-12-06 (D-049..D-054 committed first). Mock-ups to the founder before the build.
+- **Status:** **live 2026-12-06.** Attended /orchestrate: D-049..D-055 committed first (`9733b6b`), one Opus
+  worktree built a prototype and the mock-up screenshots (two rounds; the founder asked for Options above
+  the players and collapsible player rows, D-056), then the build and tests on go (`a4a2fd2` page, `ea948a9`
+  tests, `57639f7` docs, `cc1e051` demo gif, `3d940e4`, `8b34f28` copy D-058). TP-54..58, 60, 61 each proven
+  red first. Deployed `harbormaster-anmgjm1ct`, old host aliased, `verify_live` 10/10, TP-30 green,
+  `test_analytics_live` 28/28 with `section_seen`. Known: the terrain legend row is two lines at 390px
+  (one on desktop), three on Seafarers at 320px.
 
 ## Step 4 — The 60-day gate (2026-12-25)
 The date stays 60 days from the 2026-10-26 baseline (founder, 2026-12-05), knowing the usage events will
