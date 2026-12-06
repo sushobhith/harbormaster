@@ -1,5 +1,7 @@
 // Re-render the link preview (D-027): board in Day -> docs/assets/board-day.png, then the card -> og-image.png.
 // Usage, from the repo root: node scripts/render-og.mjs "$PWD"
+// Not produced here: docs/assets/avatar.png (the Buy Me a Coffee avatar, 8dcebec) was made by hand from
+// board-day.png, padded to a square with the sea colour; redo it by hand if the board look changes.
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
