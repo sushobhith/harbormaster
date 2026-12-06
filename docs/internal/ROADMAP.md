@@ -13,10 +13,10 @@ weekday time (vault `ACTION_BOARD.md`).
 
 - **Now:** **2.5 page work live 2026-12-06** (commits `bdb8935`..`eca8689`, deploy `harbormaster-2fbs79xrx`,
   old host aliased, `verify_live` 10/10, TP-30 green, live page carries `#feedback` and "Any tracking?";
-  not yet pushed to origin). **2.6 read 2026-12-06, and it explains the US drop:** see the Search Console
+  pushed 2026-12-06). **The posts are held until the tip link (1.4) is live (D-048, founder 2026-12-06); next build is 1.4.** r/Catan rules read from the founder's screenshot: promotion is allowed if the affiliation is stated. Search Console: sushobhith@gmail.com added to the `harbormaster.fyi` property by the founder 2026-12-06. **2.6 read 2026-12-06, and it explains the US drop:** see the Search Console
   block below. BGG rules read: self-promotion is allowed only as a single thread in the Press Releases
   forum, and AI-written text must be a small, labelled part of a post, so the founder rewrites the draft
-  in their own words. r/Catan rules still unread (Reddit is blocked for the session's tools). Built
+  in their own words. Built
   2026-12-05 late evening: D-042..D-047 written first. Copy link no longer carries the query string (D-042);
   tagged links `https://harbormaster.fyi/?utm_source=reddit` and `?utm_source=bgg` need no code, the real
   library puts `utm_source` on `page_open` (D-043, TP-50 live 27/27); sixth FAQ entry "Any tracking?"
@@ -146,7 +146,7 @@ Nothing here is code. Order is by what unblocks the most.
    traffic pattern is a date-seeded daily board with a share card (static fit); CATAN's IP policy
    calls even indirect income commercial exploitation, which puts the tip link (D-004, Step 1.4)
    in question until the founder decides. Feeds Step 3.
-5. **Post.** One r/Catan post and one BGG thread **once 1.2 is live and collecting** (D-040, 2026-12-05:
+5. **Post.** Held until the tip link (1.4) is live (D-048, 2026-12-06). One r/Catan post and one BGG thread **once 1.2 is live and collecting** (D-040, 2026-12-05:
    gated on 1.2 only, no longer on all of Step 1). Copy is the founder's.
 6. **Read Search Console (added 2026-12-05).** Before the post and again at the gate: Performance for
    the last 28 days against the previous 28 (clicks, impressions, average position, split by country,

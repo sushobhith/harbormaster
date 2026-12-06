@@ -871,3 +871,17 @@ reversal is a new entry that names the old one. Founder calls are marked.
 - **Alternatives rejected:** a new suite for the script (TP-45 would need a CI line; `test_assets`
   already holds the non-page checks); asserting the form URL itself (the founder may change forms).
 - **Affects:** `test/test_ui.mjs`, `test/test_assets.mjs`, `test/test_analytics_live.mjs`, TEST_PLAN.
+
+## D-048 — The posts wait for the tip link (2026-12-06, founder)
+- **Decision:** Step 2.5 (the r/Catan and BoardGameGeek posts) is held until the Buy Me a Coffee link
+  (Step 1.4, D-004, D-009) is on the live page. This adds a second gate to D-040, which gated the
+  post on 1.2 only.
+- **Why:** Founder's call 2026-12-06. The post is the one traffic event the project controls, and the
+  Step 4 gate counts whether a single tip arrived; a spike that lands on a page with no tip link
+  cannot answer that. The first r/Catan post drew 18K views.
+- **Alternatives rejected:** posting now and adding the link later (the spike would be spent).
+- **Open, not decided here:** the Step 2.4 finding that CATAN's IP guidelines call indirect income
+  commercial exploitation, which puts the tip link itself in question, and the three open
+  proof-of-payment issues (#12/#13/#14). Both are the founder's to settle before 1.4 ships.
+- **Affects:** ROADMAP Step 2.5 and Current State; the vault drafts file.
+
