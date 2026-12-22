@@ -263,11 +263,13 @@ for (const w of [390, 320]) {
   });
   let tr = await terrain();
   check(JSON.stringify(tr.texts) === '["Wood","Brick","Wheat","Sheep","Ore","Desert"]', `TP-56 classic: terrain items are Wood, Brick, Wheat, Sheep, Ore, Desert (${tr.texts})`);
+  check(tr.tops === 1, `TP-56 classic: all terrain items share one top (tops=${tr.tops})`);
   check((await sea()).every(v => !v), 'TP-56 classic: legend .sea-only items hidden');
   await page.click('#map button[data-map="sea"]');
   check((await sea()).every(v => v), 'TP-56 Seafarers: legend .sea-only items shown');
   tr = await terrain();
   check(JSON.stringify(tr.texts) === '["Wood","Brick","Wheat","Sheep","Ore","Desert","Gold","Sea"]', `TP-56 Seafarers: terrain items add Gold, Sea (${tr.texts})`);
+  check(tr.tops === 1, `TP-56 Seafarers: all terrain items share one top (tops=${tr.tops})`);
   await page.close();
 }
 
