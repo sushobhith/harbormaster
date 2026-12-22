@@ -245,6 +245,8 @@ for (const w of [390, 320]) {
     check(JSON.stringify(r.rows.map(x => x.lbl)) === '["Terrain","Ports","Tokens"]', `TP-56 ${tag}: three .lrow labelled Terrain, Ports, Tokens (${r.rows.map(x => x.lbl)})`);
     check(r.rows.every(x => x.left), `TP-56 ${tag}: each label left of its items`);
     check(r.rows.every((x, i) => i === 0 || x.top >= r.rows[i - 1].bottom - 0.5), `TP-56 ${tag}: no two labels on one line (each row starts below the previous one)`);
+    check(JSON.stringify(r.rows.map(x => x.lbl)) === '["Terrain","Ports","Tokens"]' && r.rows.every(x => x.left) && r.rows.every((x, i) => i === 0 || x.top >= r.rows[i - 1].bottom - 0.5),
+      `T3 ${tag}: TP-56 legend rows unchanged (three labels, each left of its items, no two labels on one line)`);
     const ru = r.rules;
     check(ru.optTop === 1 && ru.optBottom === 0 && ru.cardsTop === 0 && ru.firstPlayerTop === 1,
       `TP-60 ${tag}: one hairline between tiles and options and one between options and the first player (${JSON.stringify(ru)})`);
@@ -263,11 +265,13 @@ for (const w of [390, 320]) {
   });
   let tr = await terrain();
   check(JSON.stringify(tr.texts) === '["Wood","Brick","Wheat","Sheep","Ore","Desert"]', `TP-56 classic: terrain items are Wood, Brick, Wheat, Sheep, Ore, Desert (${tr.texts})`);
+  check(tr.texts.length === 6 && tr.tops === 1, `T1 classic 390px: all six terrain items on one line (${tr.tops} distinct tops)`);
   check((await sea()).every(v => !v), 'TP-56 classic: legend .sea-only items hidden');
   await page.click('#map button[data-map="sea"]');
   check((await sea()).every(v => v), 'TP-56 Seafarers: legend .sea-only items shown');
   tr = await terrain();
   check(JSON.stringify(tr.texts) === '["Wood","Brick","Wheat","Sheep","Ore","Desert","Gold","Sea"]', `TP-56 Seafarers: terrain items add Gold, Sea (${tr.texts})`);
+  check(tr.texts.length === 8 && tr.tops === 1, `T2 Seafarers 390px: all eight terrain items on one line (${tr.tops} distinct tops)`);
   await page.close();
 }
 
