@@ -281,6 +281,30 @@ for (const w of [390, 320]) {
   check(tr.texts.length === 8 && tr.tops === 1, `T2 Seafarers 390px: all eight terrain items on one line (${tr.tops} distinct tops)`);
   await page.close();
 }
+// T-320: terrain row fits on one line at 320px and no item overflows the row edge (Seafarers worst case).
+{
+  const page2 = await browser.newPage({ viewport: { width: 320, height: 844 } });
+  await page2.route(u => u.protocol === 'file:' && u.pathname.startsWith('/fonts/'), route => {
+    const p = `${dir}${new URL(route.request().url()).pathname}`;
+    return existsSync(p) ? route.fulfill({ path: p, contentType: 'font/woff2' }) : route.fulfill({ status: 404, body: '' });
+  });
+  await page2.goto(url('#s=gamenite&p=4')); await ready(page2);
+  await page2.evaluate(() => document.fonts.ready);
+  await page2.click('#map button[data-map="sea"]');
+  const sea320 = await page2.evaluate(() => {
+    const its = document.querySelector('.legend .lrow:first-child .items');
+    const ir = its.getBoundingClientRect();
+    const spans = [...its.querySelectorAll(':scope > span')].filter(e => e.checkVisibility());
+    return {
+      count: spans.length,
+      tops: new Set(spans.map(e => Math.round(e.getBoundingClientRect().top))).size,
+      overflows: spans.filter(e => e.getBoundingClientRect().right > ir.right + 1).length,
+    };
+  });
+  check(sea320.count === 8 && sea320.tops === 1, `T-320 Seafarers: all 8 terrain items on one line at 320px (count=${sea320.count}, tops=${sea320.tops})`);
+  check(sea320.overflows === 0, `T-320 Seafarers: no terrain item runs past the row right edge at 320px (${sea320.overflows} overflows)`);
+  await page2.close();
+}
 
 // ---------- TP-59 layout: no horizontal scroll with the tip line shown ----------
 for (const w of [390, 320]) {

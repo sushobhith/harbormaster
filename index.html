@@ -267,8 +267,11 @@
   /* D-052: three rows, label column then items */
   .legend{display:flex;flex-direction:column;gap:.35rem;font-size:.8rem;color:var(--muted)}
   .legend .lrow{display:grid;grid-template-columns:4.6rem minmax(0,1fr);align-items:baseline}
-  .legend .lrow>.items{display:flex;flex-wrap:wrap;gap:.2rem .4rem}
+  .legend .lrow>.items{display:flex;flex-wrap:wrap;gap:.2rem .9rem}
   .legend .lrow>.lbl{line-height:1.5}
+  .legend .lrow:first-child{grid-template-columns:auto minmax(0,1fr)}
+  .legend .lrow:first-child>.items{font-size:.52rem;gap:.15rem 0}
+  .legend .lrow:first-child .dot{width:6px;height:6px;margin-right:1px}
   .legend .dot{width:10px;height:10px;margin-right:.15rem;vertical-align:-1px}
   .legend .ring{display:inline-block;width:11px;height:11px;border-radius:50%;
     border:2.5px solid var(--wood);background:var(--tok);vertical-align:-1px;margin-right:.15rem}
