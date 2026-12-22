@@ -1,6 +1,7 @@
 // Step 3a "Tide" revamp checks: TP-35 (theme), TP-36 (ids + strings), TP-37 (390px layout),
 // TP-38 (text contrast). Usage: node test/test_tide.mjs <repoDir>
 import { chromium } from 'playwright';
+import { existsSync } from 'node:fs';
 
 const dir = process.argv[2];
 const url = hash => `file://${dir}/index.html${hash}`;
@@ -256,7 +257,13 @@ for (const w of [390, 320]) {
 }
 {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  // Serve repo fonts over file:// so Manrope loads and terrain items fit on one line.
+  await page.route(u => u.protocol === 'file:' && u.pathname.startsWith('/fonts/'), route => {
+    const p = `${dir}${new URL(route.request().url()).pathname}`;
+    return existsSync(p) ? route.fulfill({ path: p, contentType: 'font/woff2' }) : route.fulfill({ status: 404, body: '' });
+  });
   await page.goto(url('#s=gamenite&p=4')); await ready(page);
+  await page.evaluate(() => document.fonts.ready);
   const sea = () => page.evaluate(() => [...document.querySelectorAll('.legend .sea-only')].map(e => e.checkVisibility()));
   // D-058: terrain items are the resource names only, and the row fits one line at 390px
   const terrain = () => page.evaluate(() => {
