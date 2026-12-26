@@ -252,21 +252,45 @@ for (const w of [390, 320]) {
     await ctx.close();
   }
 }
-{
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+for (const [width, bundled] of [[390, true], [320, true], [320, false]]) {
+  const page = await browser.newPage({ viewport: { width, height: 844 } });
+  const tag = `${width}px ${bundled ? 'Manrope' : 'fallback'}`;
+  // TP-39 resolves the root-relative font under file://. Also exercise a failed font load.
+  await page.route('file:///fonts/manrope-latin.woff2', route => bundled
+    ? route.fulfill({ path: `${dir}/fonts/manrope-latin.woff2`, contentType: 'font/woff2' })
+    : route.abort());
   await page.goto(url('#s=gamenite&p=4')); await ready(page);
+  await page.evaluate(() => document.fonts.ready);
+  const loaded = await page.evaluate(() => [...document.fonts].some(f => f.family.replace(/["']/g, '') === 'Manrope' && f.status === 'loaded'));
+  check(loaded === bundled, `TP-56 ${tag}: expected font in use`);
   const sea = () => page.evaluate(() => [...document.querySelectorAll('.legend .sea-only')].map(e => e.checkVisibility()));
-  // D-058: terrain items are the resource names only, and the row fits one line at 390px
+  // Measure the text and swatch too: a single flex line can still clip its contents.
   const terrain = () => page.evaluate(() => {
-    const items = [...document.querySelectorAll('.legend .lrow:first-child .items > span')].filter(e => e.checkVisibility());
-    return { texts: items.map(e => e.textContent.trim()), tops: new Set(items.map(e => Math.round(e.getBoundingClientRect().top))).size };
+    const row = document.querySelector('.legend .lrow:first-child .items');
+    const bounds = row.getBoundingClientRect();
+    const items = [...row.children].filter(e => e.checkVisibility());
+    const boxes = items.map(e => e.getBoundingClientRect());
+    const inside = (r, b) => r.width > 0 && r.height > 0 && r.left >= b.left - .5 && r.right <= b.right + .5 &&
+      r.top >= b.top - .5 && r.bottom <= b.bottom + .5;
+    const fits = items.every((e, i) => {
+      const name = document.createRange();
+      name.selectNodeContents(e.lastChild);
+      return inside(boxes[i], bounds) && (!i || boxes[i - 1].right <= boxes[i].left + .5) &&
+        inside(e.querySelector('.dot').getBoundingClientRect(), boxes[i]) && inside(name.getBoundingClientRect(), boxes[i]);
+    });
+    const fullSize = getComputedStyle(row).fontSize === getComputedStyle(row.closest('.legend')).fontSize;
+    return { texts: items.map(e => e.textContent.trim()), tops: new Set(boxes.map(b => Math.round(b.top))).size, fits, fullSize };
   });
   let tr = await terrain();
+  check(tr.tops === 1 && tr.fits, `TP-56 classic ${tag}: terrain fits one line without clipping`);
+  check(tr.fullSize, `TP-56 classic ${tag}: labels retain the legend font size`);
   check(JSON.stringify(tr.texts) === '["Wood","Brick","Wheat","Sheep","Ore","Desert"]', `TP-56 classic: terrain items are Wood, Brick, Wheat, Sheep, Ore, Desert (${tr.texts})`);
   check((await sea()).every(v => !v), 'TP-56 classic: legend .sea-only items hidden');
   await page.click('#map button[data-map="sea"]');
   check((await sea()).every(v => v), 'TP-56 Seafarers: legend .sea-only items shown');
   tr = await terrain();
+  check(tr.tops === 1 && tr.fits, `TP-56 Seafarers ${tag}: terrain fits one line without clipping`);
+  if (width === 390) check(tr.fullSize, `TP-56 Seafarers ${tag}: labels retain the legend font size`);
   check(JSON.stringify(tr.texts) === '["Wood","Brick","Wheat","Sheep","Ore","Desert","Gold","Sea"]', `TP-56 Seafarers: terrain items add Gold, Sea (${tr.texts})`);
   await page.close();
 }
