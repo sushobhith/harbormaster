@@ -252,21 +252,41 @@ for (const w of [390, 320]) {
     await ctx.close();
   }
 }
-{
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+for (const w of [390, 320, 900]) {
+  const page = await browser.newPage({ viewport: { width: w, height: 844 } });
   await page.goto(url('#s=gamenite&p=4')); await ready(page);
   const sea = () => page.evaluate(() => [...document.querySelectorAll('.legend .sea-only')].map(e => e.checkVisibility()));
-  // D-058: terrain items are the resource names only, and the row fits one line at 390px
-  const terrain = () => page.evaluate(() => {
-    const items = [...document.querySelectorAll('.legend .lrow:first-child .items > span')].filter(e => e.checkVisibility());
-    return { texts: items.map(e => e.textContent.trim()), tops: new Set(items.map(e => Math.round(e.getBoundingClientRect().top))).size };
-  });
-  let tr = await terrain();
+  // D-058: check the swatches and text too. A clipped or shrunken flex item can still have the right top.
+  const terrain = async board => {
+    const tr = await page.evaluate(async () => {
+      await document.fonts.ready;
+      const row = document.querySelector('.legend .lrow:first-child'), list = row.querySelector('.items');
+      const items = [...list.children].filter(e => e.checkVisibility());
+      const outer = row.getBoundingClientRect(), inner = list.getBoundingClientRect();
+      const left = Math.max(0, outer.left, inner.left), right = Math.min(window.innerWidth, outer.right, inner.right);
+      const boxes = items.map(e => e.getBoundingClientRect());
+      const cut = items.filter((e, i) => {
+        const text = document.createRange();
+        text.selectNodeContents(e.lastChild);
+        const box = boxes[i], prev = boxes[i - 1], dot = e.querySelector('.dot').getBoundingClientRect();
+        return box.left < left - 0.5 || box.right > right + 0.5 ||
+          box.top < outer.top - 0.5 || box.bottom > outer.bottom + 0.5 ||
+          (prev && prev.top === box.top && box.left < prev.right - 0.5) ||
+          [dot, text.getBoundingClientRect()].some(r => !r.width || r.left < box.left - 0.5 || r.right > box.right + 0.5);
+      });
+      return { texts: items.map(e => e.textContent.trim()), tops: new Set(boxes.map(b => Math.round(b.top))).size,
+        cut: cut.map(e => e.textContent.trim()) };
+    });
+    check(tr.tops === 1, `TP-56 ${w}px ${board}: one terrain line (${tr.tops})`);
+    check(!tr.cut.length, `TP-56 ${w}px ${board}: all dots and names fit without overlap (out of bounds: ${tr.cut})`);
+    return tr;
+  };
+  let tr = await terrain('classic');
   check(JSON.stringify(tr.texts) === '["Wood","Brick","Wheat","Sheep","Ore","Desert"]', `TP-56 classic: terrain items are Wood, Brick, Wheat, Sheep, Ore, Desert (${tr.texts})`);
   check((await sea()).every(v => !v), 'TP-56 classic: legend .sea-only items hidden');
   await page.click('#map button[data-map="sea"]');
   check((await sea()).every(v => v), 'TP-56 Seafarers: legend .sea-only items shown');
-  tr = await terrain();
+  tr = await terrain('Seafarers');
   check(JSON.stringify(tr.texts) === '["Wood","Brick","Wheat","Sheep","Ore","Desert","Gold","Sea"]', `TP-56 Seafarers: terrain items add Gold, Sea (${tr.texts})`);
   await page.close();
 }
