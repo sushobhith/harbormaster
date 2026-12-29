@@ -252,22 +252,38 @@ for (const w of [390, 320]) {
     await ctx.close();
   }
 }
-{
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+for (const width of [390, 320]) {
+  const page = await browser.newPage({ viewport: { width, height: 844 } });
+  // The deployed font URL is root-relative. Under file://, serve it from the checkout.
+  await page.route('**/fonts/manrope-latin.woff2', route =>
+    route.fulfill({ path: `${dir}/fonts/manrope-latin.woff2`, contentType: 'font/woff2' }));
   await page.goto(url('#s=gamenite&p=4')); await ready(page);
   const sea = () => page.evaluate(() => [...document.querySelectorAll('.legend .sea-only')].map(e => e.checkVisibility()));
-  // D-058: terrain items are the resource names only, and the row fits one line at 390px
+  await page.evaluate(() => document.fonts.ready);
+  check(await page.evaluate(() => document.fonts.check('12px Manrope', 'Wood')), `TP-56 ${width}px: Manrope loaded`);
+  // D-058: equal tops alone would also pass with nowrap and clipped overflow.
   const terrain = () => page.evaluate(() => {
-    const items = [...document.querySelectorAll('.legend .lrow:first-child .items > span')].filter(e => e.checkVisibility());
-    return { texts: items.map(e => e.textContent.trim()), tops: new Set(items.map(e => Math.round(e.getBoundingClientRect().top))).size };
+    const row = document.querySelector('.legend .lrow:first-child .items');
+    const items = [...row.children].filter(e => e.checkVisibility());
+    const box = row.getBoundingClientRect(), rects = items.map(e => e.getBoundingClientRect());
+    const inside = (r, b) => r.width > 0 && r.left >= b.left - 0.5 && r.right <= b.right + 0.5;
+    const fits = box.left >= 0 && box.right <= innerWidth && items.every((e, i) => {
+      const text = document.createRange();
+      text.selectNodeContents(e.lastChild);
+      return inside(rects[i], box) && inside(e.querySelector('.dot').getBoundingClientRect(), rects[i])
+        && inside(text.getBoundingClientRect(), rects[i]) && (!i || rects[i].left >= rects[i - 1].right - 0.5);
+    });
+    return { texts: items.map(e => e.textContent.trim()), tops: new Set(rects.map(r => Math.round(r.top))).size, fits };
   });
   let tr = await terrain();
   check(JSON.stringify(tr.texts) === '["Wood","Brick","Wheat","Sheep","Ore","Desert"]', `TP-56 classic: terrain items are Wood, Brick, Wheat, Sheep, Ore, Desert (${tr.texts})`);
+  check(tr.tops === 1 && tr.fits, `TP-56 classic ${width}px: one visible terrain line (rows ${tr.tops}, fits ${tr.fits})`);
   check((await sea()).every(v => !v), 'TP-56 classic: legend .sea-only items hidden');
   await page.click('#map button[data-map="sea"]');
   check((await sea()).every(v => v), 'TP-56 Seafarers: legend .sea-only items shown');
   tr = await terrain();
   check(JSON.stringify(tr.texts) === '["Wood","Brick","Wheat","Sheep","Ore","Desert","Gold","Sea"]', `TP-56 Seafarers: terrain items add Gold, Sea (${tr.texts})`);
+  check(tr.tops === 1 && tr.fits, `TP-56 Seafarers ${width}px: one visible terrain line (rows ${tr.tops}, fits ${tr.fits})`);
   await page.close();
 }
 
