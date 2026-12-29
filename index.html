@@ -270,6 +270,12 @@
   .legend .lrow>.items{display:flex;flex-wrap:wrap;gap:.2rem .9rem}
   .legend .lrow>.lbl{line-height:1.5}
   .legend .dot{width:10px;height:10px;margin-right:.15rem;vertical-align:-1px}
+  /* On phones, centre each terrain dot above its name to keep all names on one line. */
+  @media screen and (max-width:600px){
+    .legend .lrow:first-child>.items{column-gap:.15em;justify-content:space-between;font-size:clamp(.72rem,3.6vw,.8rem)}
+    body[data-map="sea"] .legend .lrow:first-child>.items{font-size:clamp(.6rem,3vw,.8rem)}
+    .legend .lrow:first-child .dot{display:block;width:.8em;height:.8em;margin:0 auto}
+  }
   .legend .ring{display:inline-block;width:11px;height:11px;border-radius:50%;
     border:2.5px solid var(--wood);background:var(--tok);vertical-align:-1px;margin-right:.15rem}
   .legend .ring.any{border-color:var(--port)}

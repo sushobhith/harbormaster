@@ -252,21 +252,30 @@ for (const w of [390, 320]) {
     await ctx.close();
   }
 }
-{
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+for (const w of [390, 320]) {
+  const page = await browser.newPage({ viewport: { width: w, height: 844 } });
   await page.goto(url('#s=gamenite&p=4')); await ready(page);
+  await page.evaluate(() => document.fonts.ready);
   const sea = () => page.evaluate(() => [...document.querySelectorAll('.legend .sea-only')].map(e => e.checkVisibility()));
-  // D-058: terrain items are the resource names only, and the row fits one line at 390px
+  // D-058: all resource names fit on one line inside the terrain column.
   const terrain = () => page.evaluate(() => {
-    const items = [...document.querySelectorAll('.legend .lrow:first-child .items > span')].filter(e => e.checkVisibility());
-    return { texts: items.map(e => e.textContent.trim()), tops: new Set(items.map(e => Math.round(e.getBoundingClientRect().top))).size };
+    const column = document.querySelector('.legend .lrow:first-child .items');
+    const bounds = column.getBoundingClientRect();
+    const items = [...column.children].filter(e => e.checkVisibility());
+    const rects = items.map(e => e.getBoundingClientRect());
+    const fits = rects.every(r => r.left >= bounds.left - 0.5 && r.right <= bounds.right + 0.5 &&
+      r.top >= bounds.top - 0.5 && r.bottom <= bounds.bottom + 0.5) &&
+      items.every(e => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight);
+    return { texts: items.map(e => e.textContent.trim()), tops: new Set(rects.map(r => Math.round(r.top))).size, fits };
   });
   let tr = await terrain();
+  check(tr.tops === 1 && tr.fits, `TP-56 classic ${w}px: terrain fits one line without clipping (${tr.tops} rows)`);
   check(JSON.stringify(tr.texts) === '["Wood","Brick","Wheat","Sheep","Ore","Desert"]', `TP-56 classic: terrain items are Wood, Brick, Wheat, Sheep, Ore, Desert (${tr.texts})`);
   check((await sea()).every(v => !v), 'TP-56 classic: legend .sea-only items hidden');
   await page.click('#map button[data-map="sea"]');
   check((await sea()).every(v => v), 'TP-56 Seafarers: legend .sea-only items shown');
   tr = await terrain();
+  check(tr.tops === 1 && tr.fits, `TP-56 Seafarers ${w}px: terrain fits one line without clipping (${tr.tops} rows)`);
   check(JSON.stringify(tr.texts) === '["Wood","Brick","Wheat","Sheep","Ore","Desert","Gold","Sea"]', `TP-56 Seafarers: terrain items add Gold, Sea (${tr.texts})`);
   await page.close();
 }
